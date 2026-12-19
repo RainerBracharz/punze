@@ -30,9 +30,9 @@ WERKZEUG = os.environ.get("PUNZE_WERKZEUG", "spitz")
 STEMPEL = 3.0    # Exponent der gestempelten Punze in O, Q, 0 (2 = Ellipse wie die Feder, hoeher = flachere Flanken)
 TROPFEN = False   # Tropfenenden an J und Ziffern (Spitzfeder 2) verworfen: zweite Formfamilie   # "spitz" (Spitzfeder, ab 2.2) oder "breit" (Breitfeder, 2.0/2.1)
 SPITZ = {   # Spitzfeder: Stamm, Haarstrich, Achse; Serifen und senkrechte Sporne sind Haarstriche
-    "1000": dict(stamm=90, haar=20, kehle=24, eng=0, kern=1.0),
-    "750":  dict(stamm=82, haar=18, kehle=20, eng=-4, kern=1.1),
-    "585":  dict(stamm=76, haar=16, kehle=16, eng=-8, kern=1.2),
+    "1000": dict(stamm=70, haar=22, kehle=24, eng=0, kern=1.0),
+    "750":  dict(stamm=56, haar=19, kehle=20, eng=-4, kern=1.1),
+    "585":  dict(stamm=42, haar=16, kehle=16, eng=-8, kern=1.2),
 }
 STUFE = {
     "1000": dict(winkel=15, staerke=11, kehle=26, stamm=78, eng=0),
@@ -377,7 +377,7 @@ def g_J(z):
 # ---------------------------------------------------------------- Satzzeichen, Umlaute
 def tupfer(z, x, y, g=1.0):
     if isinstance(z.f, Spitzfeder):   # Spitzfeder: runder Punkt, Durchmesser etwas über Stammbreite
-        r = z.f.stamm * .62 * g; k = .5523 * r
+        r = max(z.f.stamm, 64) * .62 * g; k = .5523 * r
         z.flaeche(kurvenflaeche([("m", (x + r, y)), ("c", (x + r, y + k), (x + k, y + r), (x, y + r)), ("c", (x - k, y + r), (x - r, y + k), (x - r, y)),
                                  ("c", (x - r, y - k), (x - k, y - r), (x, y - r)), ("c", (x + k, y - r), (x + r, y - k), (x + r, y))])); return
     _tupfer_breit(z, x, y, g)
@@ -385,7 +385,7 @@ def _tupfer_breit(z, x, y, g=1.0):
     """Punkt: kurzer Zug quer zur Feder, so lang wie die Feder breit ist (ergibt eine Raute)."""
     r = math.radians(z.f.winkel + 75); L = (z.f.breite - z.f.staerke) * 1.1 * g
     z.gerade((x - math.cos(r) * L / 2, y - math.sin(r) * L / 2), (x + math.cos(r) * L / 2, y + math.sin(r) * L / 2))
-def _hoehe_tupfer(z, g=1.0): return (z.f.stamm * .62 * g + 4) if isinstance(z.f, Spitzfeder) else (z.f.breite * .62 * g) * .5 + 6
+def _hoehe_tupfer(z, g=1.0): return (max(z.f.stamm, 64) * .62 * g + 4) if isinstance(z.f, Spitzfeder) else (z.f.breite * .62 * g) * .5 + 6
 def s_period(z): tupfer(z, 0, _hoehe_tupfer(z, .9), .9); z.unten = -100; return "o", "o"
 def s_comma(z):
     y = _hoehe_tupfer(z, .9); tupfer(z, 0, y, .92); z.zug(Pfad(12, y).c((26, y - 40), (10, -70), (-40, -130))); z.unten = -300; return "o", "o"
@@ -431,6 +431,9 @@ def z_3(z):
     q.bogen(0, -OV + z.hy, False, PUNZE).c((-r * .5, -OV + z.hy), (-r * .9, -OV + z.hy + 6), (-r * 1.1, CAP * .30))
     tropfenende(z, q, -r * .95 - z.hx, False, False, (-2000, CAP * .40))
     v = vereinige(spur(q, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, CAP * .40, 4000, 2000), pathops.PathOp.INTERSECTION))
+    h = z.f.haar / 2; xo = r - z.hx * .4 - z.f.stamm / 2; xu = r + 10 - z.hx * .3 - z.f.stamm / 2
+    z.punze(-r * .55, ym + h, xo, CAP + OV - z.hy - h)            # obere Punze
+    z.punze(-r * .75, -OV + z.hy + h, xu, ym - h)                 # untere Punze
     return "z", "z"
 def z_4(z):
     xs = 110; yq = CAP * .27; z.oben = CAP; z.unten = 0
@@ -450,6 +453,7 @@ def z_5(z):
     q.bogen(0, -OV + z.hy, False, PUNZE).c((-r * .5, -OV + z.hy), (-r * .9, -OV + z.hy + 6), (-r * 1.1, CAP * .30))
     tropfenende(z, q, -r * .95 - z.hx, False, False, (-2000, CAP * .40))
     v = vereinige(spur(q, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, CAP * .40, 4000, 2000), pathops.PathOp.INTERSECTION))
+    h = z.f.haar / 2; z.punze(-r * .75, -OV + z.hy + h, r + 10 - z.hx * .3 - z.f.stamm / 2, yk + 44 - h)   # Punze des Bauchs
     return "z", "z"
 def z_6(z):
     r = 196 - z.hx; ry = CAP * .30; cy = CAP * .30 + OV * 0 - OV + z.hy + (ry - z.hy) * 0
