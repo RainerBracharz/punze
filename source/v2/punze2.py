@@ -549,7 +549,7 @@ ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ)
 
 KERN = {**{("(", d): -35 for d in "0123456789"}, **{(d, ")"): -35 for d in "0123456789"}, ("L", "T"): -190, ("T", "A"): -115, ("A", "T"): -115, ("L", "A"): -35, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -110, ("N", "“"): -22, ("N", "”"): -22, ("„", "W"): -40, ("„", "V"): -40,
         ("W", "period"): -50, ("G", "A"): -10, ("T", "E"): -20, ("S", "T"): -12, ("T", "W"): -10}
-for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -205), ("TR", -25), ("RK", -10), ("PA FA", -145), ("TY YT", -95), ("RA", -35), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
+for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -205), ("TR", -25), ("RK", -10), ("PA FA", -145), ("TY YT", -50), ("RA", -35), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
                  ("YO YC YG OY", -26), ("VO VC VG OV", -20), ("KO KC KG", -16), ("LO LC LG", -16), ("DY DV DT DW OW WO", -14), ("XO OX XC", -14), ("RV RY RW", -10), ("RT", -10), ("TJ YJ VJ PJ FJ WJ", -50)):
     for q in paare.split(): KERN.setdefault((q[0], q[1]), v)
 for l, v in (("P", -70), ("F", -70), ("V", -55), ("Y", -60), ("1", -40)):
