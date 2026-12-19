@@ -261,7 +261,9 @@ def g_K(z):
     z.stamm(0); z.unten, z.oben = 0, CAP; xj = 0; yj = CAP * .36; xt = 410
     z.lang((xj, yj), (xt, CAP), box=(z.hx * .3, 0, 4000, CAP)); z.serife((xt, CAP), (xj, yj), oben=True)
     ym = yj + (CAP - yj) * .30; xm = xj + (xt - xj) * .30
-    z.lang((xm, ym), (xt + 60, 0), ueber=(0, 80), box=(-2000, 0, 4000, CAP)); z.serife((xt + 60, 0), (xm, ym), "r")
+    yb = z.f.haar * .5   # Bein wie beim R: ausschwingender Zug, flach auf der Grundlinie auslaufend
+    xm2 = xj + (xt - xj) * .22; ym2 = yj + (CAP - yj) * .22
+    z.zug(Pfad(xm2, ym2).c((xm2 + 120, ym * .52), (xt - 40, yb + 40), (xt + 90, yb)).l(xt + 140, yb), box=(-2000, 0, 4000, CAP))
     return "s", "d"
 def g_Z(z):
     w = 450; fl = z.flach; z.unten, z.oben = 0, CAP
@@ -274,7 +276,7 @@ def g_O(z):
     rx = 300 - z.hx; z.oval(0, rx, z.ry()); return "r", "r"
 def g_Q(z):
     rx = 300 - z.hx; ry = z.ry(); z.oval(0, rx, ry)
-    z.zug(Pfad(10, -OV + z.hy * .6).c((80, -36), (165, -62), (250, -80)))   # Schwanz flach aus dem Bogen: Haarstrich ohne Knoten
+    z.zug(Pfad(-30, -OV + z.hy * .5).c((60, -50), (150, -100), (230, -96)).c((270, -94), (300, -84), (330, -70)))   # Schwanz flach aus dem Bogen: Haarstrich ohne Knoten
     z.unten = -1000; return "r", "r"
 def _bogen_offen_pfad(z, cx, rx, ry, oben_ende, unten_ende, k=PUNZE):
     """C-Form: von rechts oben über links nach rechts unten (nur die Mittellinie)."""
@@ -321,7 +323,8 @@ def g_P(z):
     z.stamm(0, kopf="l"); _bauch(z, CAP - z.hy, CAP * .45, 420 - z.hx); return "s", "r"
 def g_R(z):
     z.stamm(0, kopf="l"); yu = CAP * .47; _bauch(z, CAP - z.hy, yu, 404 - z.hx); z.unten = 0
-    xa = 200; z.lang((xa, yu), (470, 0), ueber=(0, 80), box=(-2000, 0, 4000, CAP)); z.serife((470, 0), (xa, yu), "r"); return "s", "d"
+    xa = 200; yb = z.f.haar * .5   # Bein als ausschwingender Zug: steil abwärts, auf der Grundlinie flach nach rechts (Haarstrich aus der Feder)
+    z.zug(Pfad(xa - 25, yu + 40).c((xa + 80, yu * .62), (330, yb + 40), (470, yb)).l(520, yb), box=(-2000, 0, 4000, yu)); return "s", "d"
 def g_U(z):
     b = 452; ry = 250; ya = ry + z.hy - OV
     p = Pfad(0, CAP + 60).l(0, ya).bogen(b / 2, -OV + z.hy, False, PUNZE).bogen(b, ya, True, PUNZE).l(b, CAP + 60)
@@ -493,7 +496,7 @@ def zeichen(c, stufe):
 
 ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ)
 
-KERN = {("L", "T"): -150, ("T", "A"): -100, ("A", "T"): -100, ("L", "A"): -85, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -72,
+KERN = {("L", "T"): -150, ("T", "A"): -100, ("A", "T"): -100, ("L", "A"): -40, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -72,
         ("W", "period"): -50, ("G", "A"): -10, ("T", "E"): -20, ("S", "T"): -12, ("T", "W"): -10}
 for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -190), ("TR", -25), ("RK", -10), ("PA FA", -125), ("TY YT", -75), ("RA", -20), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
                  ("YO YC YG OY", -26), ("VO VC VG OV", -20), ("KO KC KG", -16), ("LO LC LG", -16), ("DY DV DT DW OW WO", -14), ("XO OX XC", -14), ("RV RY RW", -10), ("RT", -10), ("TJ YJ VJ PJ FJ WJ", -50)):
