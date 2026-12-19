@@ -28,9 +28,9 @@ PUNZE = 0.60     # Spannung aller Bögen
 # eng: Zurichtung der hellen Stufen je Seite enger
 WERKZEUG = os.environ.get("PUNZE_WERKZEUG", "spitz")   # "spitz" (Spitzfeder, ab 2.2) oder "breit" (Breitfeder, 2.0/2.1)
 SPITZ = {   # Spitzfeder: Stamm, Haarstrich, Achse; Serifen und senkrechte Sporne sind Haarstriche
-    "1000": dict(stamm=80, haar=22, kehle=24, eng=0),
-    "750":  dict(stamm=76, haar=17, kehle=20, eng=-4),
-    "585":  dict(stamm=72, haar=16, kehle=16, eng=-8),
+    "1000": dict(stamm=86, haar=23, kehle=24, eng=0, kern=1.0),
+    "750":  dict(stamm=82, haar=18, kehle=20, eng=-4, kern=1.1),
+    "585":  dict(stamm=76, haar=16, kehle=16, eng=-8, kern=1.2),
 }
 STUFE = {
     "1000": dict(winkel=15, staerke=11, kehle=26, stamm=78, eng=0),
@@ -179,6 +179,22 @@ def bogenende(z, kurve, xT, rechts_offen, oben, box_y=None):
     else: t = spur(Pfad(xc, y0 - 100).l(xc, y0 + SCHNABEL + z.H), z.steil); kl = (xs0 - 50, y0, xs1 + 50, 4000)
     z.teile.append(pathops.op(vereinige(t), rechteck(*kl), pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False))
 
+def tropfenende(z, kurve, xT, rechts_offen, oben, box_y=None):
+    """Spitzfeder: Bogenende als Tropfen (Kugel am Ende des Haarstrichs), wie in der klassizistischen Antiqua.
+    Breitfeder: senkrecht abgeschnittenes Ende mit Schnabel (bogenende)."""
+    if WERKZEUG != "spitz": return bogenende(z, kurve, xT, rechts_offen, oben, box_y)
+    a = kurve.segs[0][0]; e = kurve.segs[-1][3]
+    ende = a if box_y[0] <= a[1] <= box_y[1] else e
+    z.zug(kurve, box=(-4000, box_y[0], 4000, box_y[1]))
+    r_ = z.f.stamm * .56
+    nach = kurve.segs[0][1] if ende is a else kurve.segs[-1][2]   # Tropfen sitzt etwas zur Kurve hin versetzt
+    d = math.dist(ende, nach) or 1; m = (ende[0] + (nach[0] - ende[0]) / d * r_ * .55, ende[1] + (nach[1] - ende[1]) / d * r_ * .55)
+    _scheibe(z, m[0], m[1], r_)
+def _scheibe(z, x, y, r):
+    k = .5523 * r
+    z.flaeche(kurvenflaeche([("m", (x + r, y)), ("c", (x + r, y + k), (x + k, y + r), (x, y + r)), ("c", (x - k, y + r), (x - r, y + k), (x - r, y)),
+                             ("c", (x - r, y - k), (x - k, y - r), (x, y - r)), ("c", (x + k, y - r), (x + r, y - k), (x + r, y))]))
+
 # ---------------------------------------------------------------- Buchstaben
 # Jede Funktion baut das Skelett und gibt die Seitenformen (links, rechts) zurück.
 def g_I(z): z.stamm(0); return "s", "s"
@@ -312,7 +328,7 @@ def g_U(z):
 def g_J(z):
     x = 150; ya = 230
     p = Pfad(x, CAP + 60).l(x, ya).bogen(x - 125, -OV + z.hy, False, PUNZE).c((x - 205, -OV + z.hy), (x - 255, 30), (x - 290, 150))
-    bogenende(z, p, x - 250 - z.hx * .4, False, False, (-2000, CAP))
+    tropfenende(z, p, x - 250 - z.hx * .4, False, False, (-2000, CAP))
     z.serife((x, CAP), (x, ya), oben=True); z.oben = CAP; return "o", "s"
 
 # ---------------------------------------------------------------- Satzzeichen, Umlaute
@@ -329,11 +345,12 @@ def _tupfer_breit(z, x, y, g=1.0):
 def _hoehe_tupfer(z, g=1.0): return (z.f.stamm * .62 * g + 4) if isinstance(z.f, Spitzfeder) else (z.f.breite * .62 * g) * .5 + 6
 def s_period(z): tupfer(z, 0, _hoehe_tupfer(z)); z.unten = -100; return "o", "o"
 def s_comma(z):
-    y = _hoehe_tupfer(z); tupfer(z, 0, y); z.zug(Pfad(12, y).c((26, y - 40), (10, -70), (-40, -130))); z.unten = -300; return "o", "o"
+    y = _hoehe_tupfer(z); tupfer(z, 0, y, 1.08); z.zug(Pfad(12, y).c((26, y - 40), (10, -70), (-40, -130))); z.unten = -300; return "o", "o"
 def s_colon(z): y = _hoehe_tupfer(z); tupfer(z, 0, y); tupfer(z, 0, CAP * .52); z.unten = -100; return "o", "o"
 def s_semicolon(z):
     s_comma(z); tupfer(z, 0, CAP * .52); return "o", "o"
-def s_hyphen(z): z.gerade((0, CAP * .40), (190, CAP * .40)); return "o", "o"
+def _strichfeder(z): return Spitzfeder(z.f.stamm * .42, z.f.stamm * .42) if WERKZEUG == "spitz" else None
+def s_hyphen(z): z.gerade((0, CAP * .40), (190, CAP * .40), _strichfeder(z)); return "o", "o"
 def s_exclam(z):
     z.gerade((0, CAP), (0, CAP * .30)); y = _hoehe_tupfer(z); tupfer(z, 0, y); z.unten = -100; z.oben = CAP; return "o", "o"
 def s_question(z):
@@ -346,7 +363,7 @@ def s_quotedbl(z): z.gerade((0, CAP + 10), (0, CAP * .70)); z.gerade((120, CAP +
 ZW = 540
 def _komma(z, x, y, kopf=False):
     """Komma: Tupfer mit kurzem Schwanz. kopf=True: um 180° gedreht (öffnendes Anführungszeichen)."""
-    v = -1 if kopf else 1; tupfer(z, x, y)
+    v = -1 if kopf else 1; tupfer(z, x, y, 1.12)
     z.zug(Pfad(x + v * 12, y).c((x + v * 26, y - v * 40), (x + v * 10, y - v * 70), (x - v * 40, y - v * 130)))
 def z_0(z):
     rx = 232 - z.hx; z.oval(0, rx, z.ry(), k=PUNZE); return "z", "z"
@@ -358,18 +375,18 @@ def z_2(z):
     p = Pfad(-r * 1.05, CAP * .66).c((-r * .92, CAP + OV - z.hy + 4), (-r * .3, CAP + OV - z.hy), (0, CAP + OV - z.hy))
     p.c((r * .62, CAP + OV - z.hy), (r - z.hx * .3, CAP * .86), (r - z.hx * .3, CAP * .70))
     p.c((r - z.hx * .3, CAP * .50), (-r * .5, CAP * .30), (-r - 10, -20))
-    bogenende(z, p, -r * .92 - z.hx, False, True, (CAP * .55, 2000))
+    tropfenende(z, p, -r * .92 - z.hx, False, True, (CAP * .55, 2000))
     v = vereinige(spur(p, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, 0, 4000, CAP * .55), pathops.PathOp.INTERSECTION))
     z.arm(-r - 10, r + 30, z.hy, 1); return "z", "z"
 def z_3(z):
     r = 186; ym = CAP * .54
     p = Pfad(-r * 1.05, CAP * .70).c((-r * .9, CAP + OV - z.hy + 4), (-r * .3, CAP + OV - z.hy), (0, CAP + OV - z.hy))
     p.c((r * .6, CAP + OV - z.hy), (r - z.hx * .4, CAP * .90), (r - z.hx * .4, CAP * .76)).c((r - z.hx * .4, CAP * .62), (r * .3, ym), (-r * .25, ym))
-    bogenende(z, p, -r * .92 - z.hx, False, True, (CAP * .62, 2000))
+    tropfenende(z, p, -r * .92 - z.hx, False, True, (CAP * .62, 2000))
     v = vereinige(spur(p, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, 0, 4000, CAP * .62), pathops.PathOp.INTERSECTION))
     q = Pfad(-r * .25, ym).c((r * .5, ym), (r + 10 - z.hx * .3, CAP * .44), (r + 10 - z.hx * .3, CAP * .27))
     q.bogen(0, -OV + z.hy, False, PUNZE).c((-r * .5, -OV + z.hy), (-r * .9, -OV + z.hy + 6), (-r * 1.1, CAP * .30))
-    bogenende(z, q, -r * .95 - z.hx, False, False, (-2000, CAP * .40))
+    tropfenende(z, q, -r * .95 - z.hx, False, False, (-2000, CAP * .40))
     v = vereinige(spur(q, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, CAP * .40, 4000, 2000), pathops.PathOp.INTERSECTION))
     return "z", "z"
 def z_4(z):
@@ -385,7 +402,7 @@ def z_5(z):
     z.gerade((xl, CAP - z.hy), (xl, yk))
     q = Pfad(xl, yk).c((xl + 60, yk + 30), (r * .1, yk + 40), (0, yk + 40)).c((r * .7, yk + 40), (r + 10 - z.hx * .3, CAP * .44), (r + 10 - z.hx * .3, CAP * .27))
     q.bogen(0, -OV + z.hy, False, PUNZE).c((-r * .5, -OV + z.hy), (-r * .9, -OV + z.hy + 6), (-r * 1.1, CAP * .30))
-    bogenende(z, q, -r * .95 - z.hx, False, False, (-2000, CAP * .40))
+    tropfenende(z, q, -r * .95 - z.hx, False, False, (-2000, CAP * .40))
     v = vereinige(spur(q, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, CAP * .40, 4000, 2000), pathops.PathOp.INTERSECTION))
     return "z", "z"
 def z_6(z):
@@ -393,14 +410,14 @@ def z_6(z):
     cy = ry - OV + z.hy * 0
     z.oval(0, r, ry - z.hy + OV * 0, cy=cy + z.hy * 0)
     p = Pfad(-r, cy).c((-r, CAP * .75), (-r * .4, CAP + OV - z.hy), (r * .2, CAP + OV - z.hy)).c((r * .7, CAP + OV - z.hy), (r * 1.05, CAP * .92), (r * 1.25, CAP * .80))
-    bogenende(z, p, r * .95 + z.hx, True, True, (CAP * .60, 2000))
+    tropfenende(z, p, r * .95 + z.hx, True, True, (CAP * .60, 2000))
     v = vereinige(spur(p, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, -2000, 4000, CAP * .60), pathops.PathOp.INTERSECTION))
     return "z", "z"
 def z_9(z):
     r = 196 - z.hx; ry = CAP * .30; cy = CAP - ry + OV
     z.oval(0, r, ry, cy=cy)
     p = Pfad(r, cy).c((r, CAP * .25), (r * .4, -OV + z.hy), (-r * .2, -OV + z.hy)).c((-r * .7, -OV + z.hy), (-r * 1.05, CAP * .08), (-r * 1.25, CAP * .20))
-    bogenende(z, p, -r * .95 - z.hx, False, False, (-2000, CAP * .40))
+    tropfenende(z, p, -r * .95 - z.hx, False, False, (-2000, CAP * .40))
     v = vereinige(spur(p, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, CAP * .40, 4000, 2000), pathops.PathOp.INTERSECTION))
     return "z", "z"
 def z_7(z):
@@ -417,13 +434,17 @@ def z_8(z):
     return "z", "z"
 def g_sz(z):
     """ẞ: Stamm, Bogen oben, Diagonale zur Mitte, Bauch unten."""
-    z.stamm(0, y1=CAP * .62, kopf="", fuss="l"); z.unten = -OV
-    p = Pfad(0, CAP * .60).c((0, CAP * .90), (60, CAP + OV - z.hy), (180, CAP + OV - z.hy)).l(360, CAP + OV - z.hy)
+    z.stamm(0, y1=CAP * .82, kopf="", fuss="l"); z.unten = -OV
+    p = Pfad(0, CAP * .80).c((0, CAP * .96), (25, CAP - z.hy), (95, CAP - z.hy)).l(360, CAP - z.hy)   # Versal: gerader Stamm, enge Schulter
     z.zug(p, box=(-4000, -4000, 360 + z.hx * 0 + 30, 4000))
     d = Diag((360, CAP - z.hy), (190, CAP * .52), z.f); diagonalen_zeichnen(z, [d], box=(-4000, CAP * .50, 380, CAP + OV))
     q = Pfad(190, CAP * .52).c((330, CAP * .52), (420 - z.hx * .3, CAP * .42), (420 - z.hx * .3, CAP * .26))
-    q.bogen(240, -OV + z.hy, False, PUNZE).c((180, -OV + z.hy), (140, -OV + z.hy + 4), (110, CAP * .12))
-    z.zug(q); return "s", "r"
+    q.bogen(250, -OV + z.hy, False, PUNZE).c((200, -OV + z.hy), (165, -OV + z.hy + 4), (148, CAP * .12))
+    z.zug(q)
+    if WERKZEUG == "spitz":
+        e = q.segs[-1][3]; n = q.segs[-1][2]; d = math.dist(e, n) or 1; r_ = z.f.stamm * .56
+        _scheibe(z, e[0] + (n[0] - e[0]) / d * r_ * .55, e[1] + (n[1] - e[1]) / d * r_ * .55, r_)
+    return "s", "r"
 def s_euro(z):
     rx = 250 - z.hx; ry = z.ry(); cy = CAP / 2
     k = _bogen_offen_pfad(z, 0, rx, ry, (1.10, .62), (1.10, -.62)); xT = rx * .93 + z.hx
@@ -435,7 +456,7 @@ def _klammer(ri):
         z.zug(Pfad(ri * 90, CAP + 90).c((ri * -60, CAP * .75), (ri * -60, CAP * .05), (ri * 90, -150))); z.unten = -1000; z.oben = 2000; return "o", "o"
     return f
 def s_slash(z): z.gerade((0, -60), (300, CAP + 60)); z.unten = -1000; z.oben = 2000; return "o", "o"
-def s_endash(z): z.gerade((0, CAP * .40), (420, CAP * .40)); return "o", "o"
+def s_endash(z): z.gerade((0, CAP * .40), (420, CAP * .40), _strichfeder(z)); return "o", "o"
 def s_quotedblbase(z): _komma(z, 0, _hoehe_tupfer(z)); _komma(z, 130, _hoehe_tupfer(z)); z.unten = -1000; return "d", "d"
 def s_quotedblleft(z): _komma(z, 0, CAP - 30, True); _komma(z, 130, CAP - 30, True); z.unten = -1000; z.oben = 2000; return "d", "d"
 def s_quotedblright(z): _komma(z, 0, CAP + 10); _komma(z, 130, CAP + 10); z.unten = -1000; z.oben = 2000; return "o", "o"
@@ -457,7 +478,7 @@ def zeichen(c, stufe):
     x0, y0, x1, y1 = roh.bounds
     if c in UMLAUT:   # zwei Punkte über der Mitte
         m = (x0 + x1) / 2 + UMLAUT_DX.get(basis, 0); ya = CAP + 118
-        for d in (-84, 84): tupfer(z, m + d, ya, .78)
+        for d in (-78, 78): tupfer(z, m + d, ya, .66 if WERKZEUG == "spitz" else .78)
         z.oben = 2000; roh = vereinige(z.teile)
     box = rechteck(-2000, z.unten, 4000, z.oben)
     p = pathops.op(roh, box, pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False)
@@ -467,9 +488,9 @@ def zeichen(c, stufe):
 
 ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ)
 
-KERN = {("L", "T"): -150, ("T", "A"): -82, ("A", "T"): -82, ("L", "A"): -70, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -72,
+KERN = {("L", "T"): -150, ("T", "A"): -100, ("A", "T"): -100, ("L", "A"): -100, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -72,
         ("W", "period"): -50, ("G", "A"): -10, ("T", "E"): -20, ("S", "T"): -12, ("T", "W"): -10}
-for paare, v in (("AV VA", -45), ("AY YA", -55), ("LV LY", -150), ("PA FA", -95), ("TY YT", -50), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
+for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -175), ("PA FA", -125), ("TY YT", -75), ("RA", -20), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
                  ("YO YC YG OY", -26), ("VO VC VG OV", -20), ("KO KC KG", -16), ("LO LC LG", -16), ("DY DV DT DW OW WO", -14), ("XO OX XC", -14), ("RV RY RW", -10), ("RT", -10), ("TJ YJ VJ PJ FJ WJ", -50)):
     for q in paare.split(): KERN.setdefault((q[0], q[1]), v)
 for l, v in (("P", -70), ("F", -70), ("V", -55), ("Y", -60)):
@@ -489,7 +510,7 @@ def bauen(stufe, ordner):
     pen = TTGlyphPen(None); pen.moveTo((50, 0)); pen.lineTo((50, CAP)); pen.lineTo((450, CAP)); pen.lineTo((450, 0)); pen.closePath()
     pen.moveTo((80, 30)); pen.lineTo((420, 30)); pen.lineTo((420, CAP - 30)); pen.lineTo((80, CAP - 30)); pen.closePath()
     glyf[".notdef"] = pen.glyph(); breiten[".notdef"] = (500, 50)
-    glyf["space"] = TTGlyphPen(None).glyph(); breiten["space"] = (200, 0)
+    glyf["space"] = TTGlyphPen(None).glyph(); breiten["space"] = (215, 0)
     for c in ZEICHEN:
         p, sl, sr = zeichen(c, stufe); x0, _, x1, _ = p.bounds; gn = glyphname(c); namen.append(gn)
         if c == "Q": x0, _, x1, _ = zeichen("O", stufe)[0].bounds
@@ -509,10 +530,10 @@ def bauen(stufe, ordner):
     gl = {c: glyphname(c) for c in ZEICHEN}; gl.update({"period": "period", "comma": "comma"})
     fam_ = {}
     for c in ZEICHEN: fam_.setdefault(UMLAUT.get(c, c), []).append(glyphname(c))
-    zeilen = []
+    zeilen = []; kf = SPITZ[stufe].get("kern", 1.0) if WERKZEUG == "spitz" else 1.0
     for (l, r), v in KERN.items():
         for a in fam_.get(l, [l] if l in ("period", "comma") else []):
-            for b in fam_.get(r, [r] if r in ("period", "comma") else []): zeilen.append(f"pos {a} {b} {v};")
+            for b in fam_.get(r, [r] if r in ("period", "comma") else []): zeilen.append(f"pos {a} {b} {round(v * kf)};")
     addOpenTypeFeaturesFromString(fb.font, "feature kern {\n" + "\n".join(zeilen) + "\n} kern;\n")
     os.makedirs(ordner, exist_ok=True); ziel = os.path.join(ordner, f"Punze2-{stufe}.ttf"); fb.save(ziel)
     t = fb.font; t.flavor = "woff2"; t.save(ziel.replace(".ttf", ".woff2")); return ziel
