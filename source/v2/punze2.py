@@ -1,0 +1,399 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Punze 2: Buchstaben als Skelett, Umrisse aus der Spur einer Breitfeder (siehe feder.py).
+
+Regeln, die für alle Zeichen gelten:
+1. Eine Feder je Stufe: Breite B, Stärke e, fester Winkel. Der Kontrast folgt nur aus der Strichrichtung.
+2. Zwei feste Federhaltungen als benannte Ausnahmen, wie sie Schreiber seit jeher nutzen:
+   "steil" (90° minus Grundwinkel) für die dünnen Senkrechten von N und M und für senkrechte
+   Serifen; "flach" (0°) für die Diagonale des Z. Keine anderen Winkel.
+3. Feste Maße: Stammbreite, Haarstrich, Serifenlänge, Kehlung (Radius) und Überhang sind für alle
+   Zeichen einer Stufe gleich.
+4. Die Punze: alle Innenräume haben dieselbe straffe Spannung (k = 0,60 statt 0,55 beim Kreis),
+   die Buchstaben bleiben schmal. Das ist der bewusste Bruch: ein gestanzter, nicht geschriebener Innenraum.
+Aufruf: python punze2.py [ausgabeordner]
+"""
+import os, sys, math
+HIER = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HIER)
+from feder import Feder, Pfad, spur, vereinige, rechteck, kurvenflaeche
+import pathops
+
+CAP = 700
+OV = 12          # Überhang runder und spitzer Formen
+# Stammbreite: je Stufe in STUFE (stamm)
+SERIFE = 38      # Serife ragt so weit über die Strichkante
+SCHNABEL = 64    # Länge senkrechter Serifen an Armen und Bogenenden
+PUNZE = 0.60     # Spannung aller Bögen
+# Feingehalt: je feiner die Stufe, desto flacher liegt die Feder und desto dünner wird der Haarstrich
+STUFE = {
+    "1000": dict(winkel=24, staerke=13, kehle=30, stamm=78),
+    "750":  dict(winkel=16, staerke=9,  kehle=24, stamm=74),
+    "585":  dict(winkel=9,  staerke=6,  kehle=18, stamm=70),
+}
+SB = dict(s=66, r=52, d=24, o=40, a=44)   # Vor- und Nachbreite nach Seitenform: Serife, rund, diagonal, offen, Arm
+
+class Z:
+    """Ein Zeichen im Bau."""
+    def __init__(self, stufe):
+        st = STUFE[stufe]; w = st["winkel"]; e = st["staerke"]; r = math.radians(w)
+        B = (st["stamm"] - e * math.sin(r)) / math.cos(r)         # Federbreite so, dass eine Senkrechte STAMM breit wird
+        self.f = Feder(w, B, e); self.steil = self.f.gedreht(90 - w); self.flach = self.f.gedreht(0)
+        self.hx = self.f.halb_x(); self.hy = self.f.halb_y(); self.H = 2 * self.hy; self.kehle = st["kehle"]
+        self.teile = []; self.unten = -OV; self.oben = CAP + OV
+    # ---------------- Grundzüge
+    def zug(self, pfad, feder=None, box=None):
+        """Ein Federzug. box (x0, y0, x1, y1): Strich dort sauber abschneiden, wo er auf eine Serife oder die Linie trifft."""
+        t = spur(pfad, feder or self.f)
+        if box:
+            t = [pathops.op(vereinige(t), rechteck(*box), pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False)]
+        self.teile += t; return pfad
+    def gerade(self, p, q, feder=None, box=None): return self.zug(Pfad(*p).l(*q), feder, box)
+    def flaeche(self, t):
+        if t: self.teile.append(t)
+    def kehlung(self, ecke, p1, p2):
+        """Optische Korrektur: Kehlung (konkave Ausrundung) in der Ecke zwischen zwei Strichkanten."""
+        k = .45; c1 = (p1[0] + (ecke[0] - p1[0]) * k, p1[1] + (ecke[1] - p1[1]) * k); c2 = (p2[0] + (ecke[0] - p2[0]) * k, p2[1] + (ecke[1] - p2[1]) * k)
+        self.flaeche(kurvenflaeche([("m", ecke), ("l", p1), ("c", c1, c2, p2)]))
+    # ---------------- Kanten eines geraden Strichs
+    @staticmethod
+    def kanten(p, q, f):
+        """Linke und rechte Kante eines geraden Federzugs: Funktionen y -> x."""
+        L = math.dist(p, q); t = ((q[0] - p[0]) / L, (q[1] - p[1]) / L); n = (-t[1], t[0])
+        d = [n[0] * c[0] + n[1] * c[1] for c in f.ecken]; out = []
+        for o in (min(d), max(d)):
+            b = (p[0] + n[0] * o, p[1] + n[1] * o)
+            out.append((lambda y, b=b: b[0] + (y - b[1]) * t[0] / t[1]) if abs(t[1]) > 1e-9 else (lambda y, b=b: b[0]))
+        xa, xb = out[0](p[1]), out[1](p[1]); return (out[0], out[1]) if xa <= xb else (out[1], out[0])
+    def lang(self, p, q, f=None, ueber=(80, 80), box=None):
+        """Gerader Zug von p nach q, an beiden Enden verlängert (ueber) und durch box beschnitten."""
+        L = math.dist(p, q); t = ((q[0] - p[0]) / L, (q[1] - p[1]) / L)
+        a = (p[0] - t[0] * ueber[0], p[1] - t[1] * ueber[0]); b = (q[0] + t[0] * ueber[1], q[1] + t[1] * ueber[1])
+        return self.gerade(a, b, f, box)
+    def spitze(self, ferne, apex, f=None, aussen="l"):
+        """Mittellinie eines Strichs von ferne zur Spitze apex, so dass seine Außenkante genau durch apex läuft."""
+        f = f or self.f; x = apex[0]
+        for _ in range(8):
+            li, re = Z.kanten(ferne, (x, apex[1]), f); k = li if aussen == "l" else re; x += apex[0] - k(apex[1])
+        return (x, apex[1])
+    # ---------------- Serifen: feste Form, Stärke = Haarstrich, Länge SERIFE, Kehlung je Stufe
+    def serife(self, p, q, seiten="lr", oben=False, f=None, linie=None):
+        f = f or self.f; li, re = self.kanten(p, q, f); H = self.H
+        if linie is None: linie = CAP if oben else 0
+        y0, y1 = (linie - H, linie) if oben else (linie, linie + H); ys = y0 if oben else y1; ri = -1 if oben else 1
+        xl = li(ys) - (SERIFE if "l" in seiten else 0); xr = re(ys) + (SERIFE if "r" in seiten else 0)
+        if "l" not in seiten: xl = min(li(y0), li(y1))
+        if "r" not in seiten: xr = max(re(y0), re(y1))
+        self.flaeche(rechteck(xl, y0, xr, y1))
+        for s, kante in (("l", li), ("r", re)):
+            if s not in seiten: continue
+            v = -1 if s == "l" else 1; x0 = kante(ys); y2 = ys + ri * self.kehle * 1.2
+            self.kehlung((x0, ys), (x0 + v * self.kehle, ys), (kante(y2), y2))
+    def stamm(self, x, y0=0, y1=CAP, fuss="lr", kopf="lr", f=None):
+        f = f or self.f
+        self.lang((x, y0), (x, y1), f, box=(-2000, y0, 4000, y1))
+        if fuss: self.serife((x, y0), (x, y1), fuss, f=f, linie=y0)
+        if kopf: self.serife((x, y1), (x, y0), kopf, oben=True, f=f, linie=y1)
+    def schnabel(self, x, y, ri, laenge=SCHNABEL):
+        """Senkrechte Serife: steile Feder, Außenkante bei x, ab y nach oben (ri=1) oder unten (-1). Spitzer Auslauf aus dem Federschnitt."""
+        hs = self.steil.halb_x(); xc = x - hs; hy = self.steil.halb_y()
+        box = (-2000, y, 4000, 4000) if ri > 0 else (-2000, -4000, 4000, y)
+        self.gerade((xc, y - ri * 100), (xc, y + ri * (laenge - hy)), self.steil, box)
+    def arm(self, x0, x1, yc, schn=0, ri_x=1):
+        """Waagrechter Zug von x0 (Mitte des Stamms) bis zur Außenkante x1; schn: Schnabel nach oben (+1), unten (-1), beide (2)."""
+        v = 1 if x1 > x0 else -1
+        box = (-2000, -4000, x1, 4000) if v > 0 else (x1, -4000, 4000, 4000)
+        self.gerade((x0, yc), (x1 + v * 100, yc), box=box)
+        xs = x1 if v > 0 else x1 + 2 * self.steil.halb_x()
+        if schn == 2:
+            hs = self.steil.halb_x(); L = SCHNABEL * .55
+            self.gerade((xs - hs, yc - self.hy - L), (xs - hs, yc + self.hy + L), self.steil)
+        elif schn:
+            self.schnabel(xs, yc - schn * self.hy, schn, SCHNABEL + self.H)
+        for ri in ((1, -1) if schn == 2 else ((schn,) if schn else ())):
+            y = yc + ri * self.hy; xi = x1 - v * 2 * self.steil.halb_x()
+            self.kehlung((xi, y), (xi - v * self.kehle, y), (xi, y + ri * self.kehle * 1.1))
+    # ---------------- Rundungen
+    def oval(self, cx, rx, ry, cy=CAP / 2, k=PUNZE):
+        p = Pfad(cx + rx, cy)
+        p.bogen(cx, cy + ry, False, k).bogen(cx - rx, cy, True, k).bogen(cx, cy - ry, False, k).bogen(cx + rx, cy, True, k)
+        return self.zug(p)
+    def ry(self): return CAP / 2 + OV - self.hy   # Mittellinie runder Formen, damit sie oben und unten um OV überstehen
+
+
+# ---------------------------------------------------------------- Diagonalen mit Scheiteln
+def _halbebene(kante, links):
+    """Fläche links (links=True) oder rechts einer Kante x = kante(y)."""
+    a, b = -3000, 3000
+    return _poly_([(-9000 if links else 9000, a), (kante(a), a), (kante(b), b), (-9000 if links else 9000, b)])
+def _poly_(pts):
+    from feder import _poly
+    return _poly(pts)
+class Diag:
+    def __init__(self, a, b, f): self.e = [list(a), list(b)]; self.f = f; self.schnitte = []
+    def kante(self, seite): li, re = Z.kanten(tuple(self.e[0]), tuple(self.e[1]), self.f); return li if seite == "l" else re
+    def setze(self, ende, seite, punkt):
+        """Ende verschieben (waagrecht), bis die Kante seite durch punkt läuft."""
+        self.e[ende][1] = punkt[1]
+        for _ in range(10): self.e[ende][0] += punkt[0] - self.kante(seite)(punkt[1])
+def scheitel(dl, el, dr, er, punkt):
+    """Zwei Diagonalen treffen sich in punkt: Außenkante links von dl, rechts von dr laufen durch punkt."""
+    for _ in range(4): dl.setze(el, "l", punkt); dr.setze(er, "r", punkt)
+    dl.schnitte.append(("r", dr)); dr.schnitte.append(("l", dl))
+def diagonalen_zeichnen(z, ds, box=None):
+    box = box or (-2000, z.unten, 4000, z.oben)
+    for d in ds:
+        t = vereinige(spur(Pfad(*_lang(d.e[0], d.e[1])[0]).l(*_lang(d.e[0], d.e[1])[1]), d.f))
+        t = pathops.op(t, rechteck(*box), pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False)
+        for seite, andere in d.schnitte:   # nicht über die Außenkante des Nachbarn hinaus
+            hp = _halbebene(andere.kante(seite), links=(seite == "r"))
+            t = pathops.op(t, hp, pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False)
+        z.teile.append(t)
+def _lang(p, q, u=90):
+    L = math.dist(p, q); t = ((q[0] - p[0]) / L, (q[1] - p[1]) / L)
+    return (p[0] - t[0] * u, p[1] - t[1] * u), (q[0] + t[0] * u, q[1] + t[1] * u)
+def bogenende(z, kurve, xT, rechts_offen, oben, box_y=None):
+    """Bogen senkrecht bei xT abschneiden und eine senkrechte Serife (steile Feder) ansetzen,
+    die genau an der Außenkante des Bogens beginnt."""
+    v = vereinige(spur(kurve, z.f)); hs = z.steil.halb_x()
+    keep = (-4000, box_y[0], xT, box_y[1]) if rechts_offen else (xT, box_y[0], 4000, box_y[1])
+    v = pathops.op(v, rechteck(*keep), pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False)
+    z.teile.append(v)
+    xs0, xs1 = (xT - 2 * hs, xT) if rechts_offen else (xT, xT + 2 * hs)
+    streifen = pathops.op(v, rechteck(xs0, box_y[0], xs1, box_y[1]), pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False)
+    _, y0, _, y1 = streifen.bounds; xc = (xs0 + xs1) / 2
+    if oben: t = spur(Pfad(xc, y1 + 100).l(xc, y1 - SCHNABEL - z.H), z.steil); kl = (xs0 - 50, -4000, xs1 + 50, y1)
+    else: t = spur(Pfad(xc, y0 - 100).l(xc, y0 + SCHNABEL + z.H), z.steil); kl = (xs0 - 50, y0, xs1 + 50, 4000)
+    z.teile.append(pathops.op(vereinige(t), rechteck(*kl), pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False))
+
+# ---------------------------------------------------------------- Buchstaben
+# Jede Funktion baut das Skelett und gibt die Seitenformen (links, rechts) zurück.
+def g_I(z): z.stamm(0); return "s", "s"
+def g_H(z):
+    b = 452; z.stamm(0); z.stamm(b); z.gerade((0, CAP * .5), (b, CAP * .5)); return "s", "s"
+def g_E(z):
+    z.stamm(0, fuss="l", kopf="l"); r = z.hx
+    z.arm(0, r + 292, CAP - z.hy, -1); z.arm(0, r + 236, CAP * .5, 2); z.arm(0, r + 318, z.hy, 1); return "s", "a"
+def g_F(z):
+    z.stamm(0, kopf="l"); r = z.hx
+    z.arm(0, r + 292, CAP - z.hy, -1); z.arm(0, r + 228, CAP * .48, 2); return "s", "a"
+def g_L(z):
+    z.stamm(0, fuss="l"); z.arm(0, z.hx + 300, z.hy, 1); return "s", "a"
+def g_T(z):
+    a = 270; z.stamm(0, kopf=""); z.arm(0, a, CAP - z.hy, -1); z.arm(0, -a, CAP - z.hy, -1); return "a", "a"
+
+def g_N(z):
+    b = 470; s = z.steil; hs = s.halb_x(); z.oben = CAP
+    z.stamm(0, kopf="l", f=s); z.stamm(b, fuss="", f=s)
+    d = Diag((0, CAP), (b, 0), z.f)
+    for _ in range(4): d.setze(0, "l", (-hs, CAP)); d.setze(1, "r", (b + hs, -OV))
+    diagonalen_zeichnen(z, [d], box=(-hs, -OV, b + hs, CAP)); return "s", "s"
+def g_M(z):
+    b = 600; s = z.steil; hs = s.halb_x(); xm = b / 2 + 6; z.oben = CAP
+    z.stamm(0, kopf="l", f=s); z.stamm(b, kopf="r")
+    d1 = Diag((0, CAP), (xm, 0), z.f); d2 = Diag((xm, 0), (b, CAP), z.f)
+    for _ in range(4):
+        d1.setze(0, "l", (-hs, CAP)); d2.setze(1, "r", (b + z.hx, CAP)); scheitel(d1, 1, d2, 0, (xm, -OV)); d1.schnitte = d1.schnitte[-1:]; d2.schnitte = d2.schnitte[-1:]
+    diagonalen_zeichnen(z, [d1, d2], box=(-hs, -OV, b + z.hx, CAP)); return "s", "s"
+def g_A(z):
+    w = 560; z.unten = 0; apex = (w / 2, CAP + OV)
+    l = Diag((0, 0), apex, z.f); r = Diag((w, 0), apex, z.f); scheitel(l, 1, r, 1, apex); diagonalen_zeichnen(z, [l, r])
+    z.serife((0, 0), tuple(l.e[1])); z.serife((w, 0), tuple(r.e[1]))
+    yq = CAP * .30; q = vereinige(spur(Pfad(l.kante("l")(yq), yq).l(r.kante("r")(yq), yq), z.f))
+    for hp in (_halbebene(l.kante("l"), False), _halbebene(r.kante("r"), True)): q = pathops.op(q, hp, pathops.PathOp.INTERSECTION)
+    z.teile.append(q); return "d", "d"
+def _v(z, x0, x1, xm, serifen=(True, True)):
+    z.oben = CAP; v = (xm, -OV)
+    l = Diag((x0, CAP), v, z.f); r = Diag((x1, CAP), v, z.f); scheitel(l, 1, r, 1, v); diagonalen_zeichnen(z, [l, r])
+    if serifen[0]: z.serife((x0, CAP), tuple(l.e[1]), oben=True)
+    if serifen[1]: z.serife((x1, CAP), tuple(r.e[1]), oben=True)
+def g_V(z): _v(z, 0, 540, 270); return "d", "d"
+def g_W(z):
+    z.oben = CAP; t = (0, 200, 390, 580, 780); f = z.f
+    d = [Diag((t[0], CAP), (t[1], 0), f), Diag((t[1], 0), (t[2], CAP), f), Diag((t[2], CAP), (t[3], 0), f), Diag((t[3], 0), (t[4], CAP), f)]
+    for _ in range(4):
+        for x in d: x.schnitte = []
+        scheitel(d[0], 1, d[1], 0, (t[1], -OV)); scheitel(d[1], 1, d[2], 0, (t[2], CAP)); scheitel(d[2], 1, d[3], 0, (t[3], -OV))
+    diagonalen_zeichnen(z, d)
+    z.serife((t[0], CAP), tuple(d[0].e[1]), oben=True); z.serife((t[4], CAP), tuple(d[3].e[0]), oben=True); return "d", "d"
+def g_X(z):
+    w = 500; z.unten, z.oben = 0, CAP
+    z.lang((0, CAP), (w, 0), box=(-2000, 0, 4000, CAP)); z.lang((w - 12, CAP), (12, 0), box=(-2000, 0, 4000, CAP))
+    z.serife((0, CAP), (w, 0), oben=True); z.serife((w - 12, CAP), (12, 0), oben=True)
+    z.serife((12, 0), (w - 12, CAP)); z.serife((w, 0), (0, CAP)); return "d", "d"
+def g_Y(z):
+    w = 540; xm = w / 2; ym = CAP * .40; z.oben = CAP
+    l = Diag((0, CAP), (xm, ym - 40), z.f); r = Diag((w, CAP), (xm, ym - 40), z.f)
+    diagonalen_zeichnen(z, [l, r], box=(-2000, ym - 30, 4000, CAP))
+    z.serife((0, CAP), (xm, ym), oben=True); z.serife((w, CAP), (xm, ym), oben=True)
+    z.stamm(xm, 0, ym + 10, kopf=""); return "d", "d"
+def g_K(z):
+    z.stamm(0); z.unten, z.oben = 0, CAP; xj = 0; yj = CAP * .36; xt = 410
+    z.lang((xj, yj), (xt, CAP), box=(z.hx * .3, 0, 4000, CAP)); z.serife((xt, CAP), (xj, yj), oben=True)
+    ym = yj + (CAP - yj) * .30; xm = xj + (xt - xj) * .30
+    z.lang((xm, ym), (xt + 60, 0), ueber=(0, 80), box=(-2000, 0, 4000, CAP)); z.serife((xt + 60, 0), (xm, ym), "r")
+    return "s", "d"
+def g_Z(z):
+    w = 450; fl = z.flach; z.unten, z.oben = 0, CAP
+    z.arm(w - 40, 0, CAP - z.hy, -1); z.arm(40, w + 16, z.hy, 1)
+    d = Diag((0, 0), (w, CAP), fl)
+    for _ in range(4): d.setze(0, "l", (0, 0)); d.setze(1, "r", (w, CAP))
+    diagonalen_zeichnen(z, [d], box=(0, 0, w, CAP))
+    return "o", "a"
+def g_O(z):
+    rx = 300 - z.hx; z.oval(0, rx, z.ry()); return "r", "r"
+def g_Q(z):
+    rx = 300 - z.hx; ry = z.ry(); z.oval(0, rx, ry)
+    z.zug(Pfad(-20, CAP / 2 - ry * .92).c((70, -30), (170, -70), (300, -120)))
+    z.unten = -1000; return "r", "r"
+def _bogen_offen_pfad(z, cx, rx, ry, oben_ende, unten_ende, k=PUNZE):
+    """C-Form: von rechts oben über links nach rechts unten (nur die Mittellinie)."""
+    cy = CAP / 2; p = Pfad(cx + rx * oben_ende[0], cy + ry * oben_ende[1])
+    p.c((cx + rx * .80, cy + ry * .96), (cx + rx * .46, cy + ry), (cx, cy + ry))
+    p.bogen(cx - rx, cy, True, k).bogen(cx, cy - ry, False, k)
+    p.c((cx + rx * .46, cy - ry), (cx + rx * .80, cy - ry * .96), (cx + rx * unten_ende[0], cy + ry * unten_ende[1]))
+    return p
+
+def g_C(z):
+    rx = 290 - z.hx; ry = z.ry(); cy = CAP / 2
+    k = _bogen_offen_pfad(z, 0, rx, ry, (1.10, .62), (1.10, -.62)); xT = rx * .93 + z.hx
+    v = bogenende(z, k, xT, True, True, (cy, 2000)); bogenende(z, k, xT + 8, True, False, (-2000, cy))
+    return "r", "o"
+def g_G(z):
+    rx = 300 - z.hx; ry = z.ry(); cy = CAP / 2
+    k = _bogen_offen_pfad(z, 0, rx, ry, (1.10, .62), (.97, -.55)); xT = rx * .93 + z.hx
+    xs = rx * .97; bogenende(z, k, xT, True, True, (cy, 2000)); z.teile.append(pathops.op(vereinige(spur(k, z.f)), rechteck(-4000, -2000, xs + z.hx, cy), pathops.PathOp.INTERSECTION))
+    z.stamm(xs, cy - ry * .62, CAP * .45, fuss="", kopf="l"); return "r", "s"
+def g_S(z):
+    rx = 206; cy = CAP / 2; ry = z.ry(); o = rx * .94; k = PUNZE
+    p = Pfad(o * 1.06, cy + ry * .55)
+    p.c((o * .86, cy + ry * .96), (o * .44, cy + ry), (0, cy + ry))
+    p.bogen(-o + z.hx * .25, CAP * .74, True, k)
+    p.c((-o + z.hx * .25, CAP * .60), (-o * .45, CAP * .55), (0, CAP * .5))
+    p.c((rx * .50, CAP * .45), (rx - z.hx * .25, CAP * .40), (rx - z.hx * .25, CAP * .25))
+    p.bogen(0, cy - ry, False, k)
+    p.c((-rx * .46, cy - ry), (-rx * .86, cy - ry * .96), (-rx * 1.08, cy - ry * .55))
+    bogenende(z, p, o * .90 + z.hx, True, True, (CAP * .62, 2000))
+    bogenende(z, p, -rx * .92 - z.hx, False, False, (-2000, CAP * .38))
+    v = vereinige(spur(p, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, CAP * .38, 4000, CAP * .62), pathops.PathOp.INTERSECTION))
+    return "r", "r"
+def _bauch(z, yo, yu, w, k=PUNZE):
+    """Halbrunder Bauch rechts am Stamm zwischen den Mittellinien yo (oben) und yu (unten)."""
+    ym = (yo + yu) / 2; h = (yo - yu) / 2; g = w * .40
+    p = Pfad(0, yo).l(g, yo).c((g + (w - g) * k, yo), (w, ym + h * k), (w, ym)).c((w, ym - h * k), (g + (w - g) * k, yu), (g, yu)).l(0, yu)
+    z.zug(p)
+def g_D(z):
+    z.stamm(0, fuss="l", kopf="l"); _bauch(z, CAP - z.hy, z.hy, 530 - z.hx); return "s", "r"
+def g_B(z):
+    z.stamm(0, fuss="l", kopf="l"); ym = CAP * .53
+    _bauch(z, CAP - z.hy, ym, 380 - z.hx); _bauch(z, ym, z.hy, 432 - z.hx); return "s", "r"
+def g_P(z):
+    z.stamm(0, kopf="l"); _bauch(z, CAP - z.hy, CAP * .45, 420 - z.hx); return "s", "r"
+def g_R(z):
+    z.stamm(0, kopf="l"); yu = CAP * .47; _bauch(z, CAP - z.hy, yu, 404 - z.hx); z.unten = 0
+    xa = 200; z.lang((xa, yu), (470, 0), ueber=(0, 80), box=(-2000, 0, 4000, CAP)); z.serife((470, 0), (xa, yu), "r"); return "s", "d"
+def g_U(z):
+    b = 452; ry = 250; ya = ry + z.hy - OV
+    p = Pfad(0, CAP + 60).l(0, ya).bogen(b / 2, -OV + z.hy, False, PUNZE).bogen(b, ya, True, PUNZE).l(b, CAP + 60)
+    z.zug(p, box=(-2000, -100, 4000, CAP)); z.serife((0, CAP), (0, ya), oben=True); z.serife((b, CAP), (b, ya), oben=True); return "s", "s"
+def g_J(z):
+    x = 150; ya = 190
+    p = Pfad(x, CAP + 60).l(x, ya).bogen(x - 120, -OV + z.hy, False, PUNZE).c((x - 200, -OV + z.hy), (x - 250, 40), (x - 268, 100))
+    z.zug(p, box=(-2000, -100, 4000, CAP)); z.serife((x, CAP), (x, ya), oben=True); return "o", "s"
+
+# ---------------------------------------------------------------- Satzzeichen, Umlaute
+def tupfer(z, x, y, g=1.0):
+    """Punkt: kurzer Zug quer zur Feder, so lang wie die Feder breit ist (ergibt eine Raute)."""
+    r = math.radians(z.f.winkel + 90); L = (z.f.breite - z.f.staerke) * g
+    z.gerade((x - math.cos(r) * L / 2, y - math.sin(r) * L / 2), (x + math.cos(r) * L / 2, y + math.sin(r) * L / 2))
+def _hoehe_tupfer(z, g=1.0): return (z.f.breite * .62 * g) * .5 + 6
+def s_period(z): tupfer(z, 0, _hoehe_tupfer(z)); z.unten = -100; return "o", "o"
+def s_comma(z):
+    y = _hoehe_tupfer(z); tupfer(z, 0, y); z.zug(Pfad(12, y).c((26, y - 40), (10, -70), (-40, -130))); z.unten = -300; return "o", "o"
+def s_colon(z): y = _hoehe_tupfer(z); tupfer(z, 0, y); tupfer(z, 0, CAP * .52); z.unten = -100; return "o", "o"
+def s_semicolon(z):
+    s_comma(z); tupfer(z, 0, CAP * .52); return "o", "o"
+def s_hyphen(z): z.gerade((0, CAP * .40), (190, CAP * .40)); return "o", "o"
+def s_exclam(z):
+    z.gerade((0, CAP), (0, CAP * .30)); y = _hoehe_tupfer(z); tupfer(z, 0, y); z.unten = -100; z.oben = CAP; return "o", "o"
+def s_question(z):
+    p = Pfad(-150, CAP * .80).c((-130, CAP + 20), (170, CAP + 20), (170, CAP * .76)).c((170, CAP * .55), (10, CAP * .50), (10, CAP * .30))
+    z.zug(p); tupfer(z, 10, _hoehe_tupfer(z)); z.unten = -100; return "o", "o"
+def s_quotesingle(z): z.gerade((0, CAP + 10), (0, CAP * .70)); z.oben = CAP + 10; z.unten = -100; return "o", "o"
+def s_quotedbl(z): z.gerade((0, CAP + 10), (0, CAP * .70)); z.gerade((120, CAP + 10), (120, CAP * .70)); z.oben = CAP + 10; z.unten = -100; return "o", "o"
+BUCHSTABEN = {c: globals()["g_" + c] for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"}
+SATZ = {".": s_period, ",": s_comma, ":": s_colon, ";": s_semicolon, "-": s_hyphen, "!": s_exclam, "?": s_question, "'": s_quotesingle, '"': s_quotedbl}
+UMLAUT = {"Ä": "A", "Ö": "O", "Ü": "U"}
+UMLAUT_DX = {"A": 0}
+
+# ---------------------------------------------------------------- Zeichen bauen
+def zeichen(c, stufe):
+    """Liefert (pathops.Path, vorbreite, nachbreite) für das Zeichen c."""
+    z = Z(stufe)
+    if c == " ": return None, 0, 0
+    basis = UMLAUT.get(c, c); fn = BUCHSTABEN.get(basis) or SATZ[basis]
+    links, rechts = fn(z)
+    roh = vereinige(z.teile)
+    x0, y0, x1, y1 = roh.bounds
+    if c in UMLAUT:   # zwei Punkte über der Mitte
+        m = (x0 + x1) / 2 + UMLAUT_DX.get(basis, 0); ya = CAP + 130
+        for d in (-100, 100): tupfer(z, m + d, ya, 1.0)
+        z.oben = 2000; roh = vereinige(z.teile)
+    box = rechteck(-2000, z.unten, 4000, z.oben)
+    p = pathops.op(roh, box, pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False)
+    return p, SB[links], SB[rechts]
+
+ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ") + list(SATZ)
+
+KERN = {("L", "T"): -132, ("T", "A"): -82, ("A", "T"): -82, ("L", "A"): -40, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -72,
+        ("W", "period"): -50, ("G", "A"): -10, ("T", "E"): -20, ("S", "T"): -12, ("T", "W"): -10}
+for paare, v in (("AV VA", -45), ("AY YA", -55), ("LV LY", -120), ("PA FA", -70), ("TY YT", -20), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
+                 ("YO YC YG OY", -26), ("VO VC VG OV", -20), ("KO KC KG", -16), ("LO LC LG", -16), ("DY DV DT DW OW WO", -14), ("XO OX XC", -14), ("RV RY RW", -10), ("RT", -10), ("TJ YJ VJ PJ FJ WJ", -50)):
+    for q in paare.split(): KERN.setdefault((q[0], q[1]), v)
+for l, v in (("P", -70), ("F", -70), ("V", -55), ("Y", -60)):
+    for r in ("period", "comma"): KERN[(l, r)] = v
+
+def glyphname(c):
+    from fontTools import agl
+    return agl.UV2AGL.get(ord(c), f"uni{ord(c):04X}")
+
+def bauen(stufe, ordner):
+    from fontTools.fontBuilder import FontBuilder
+    from fontTools.pens.ttGlyphPen import TTGlyphPen
+    from fontTools.pens.cu2quPen import Cu2QuPen
+    from fontTools.pens.transformPen import TransformPen
+    from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
+    namen = [".notdef", "space"]; cmap = {0x20: "space", 0xA0: "space"}; glyf = {}; breiten = {}
+    pen = TTGlyphPen(None); pen.moveTo((50, 0)); pen.lineTo((50, CAP)); pen.lineTo((450, CAP)); pen.lineTo((450, 0)); pen.closePath()
+    pen.moveTo((80, 30)); pen.lineTo((420, 30)); pen.lineTo((420, CAP - 30)); pen.lineTo((80, CAP - 30)); pen.closePath()
+    glyf[".notdef"] = pen.glyph(); breiten[".notdef"] = (500, 50)
+    glyf["space"] = TTGlyphPen(None).glyph(); breiten["space"] = (200, 0)
+    for c in ZEICHEN:
+        p, sl, sr = zeichen(c, stufe); x0, _, x1, _ = p.bounds; gn = glyphname(c); namen.append(gn)
+        if c == "Q": x0, _, x1, _ = zeichen("O", stufe)[0].bounds
+        cmap[ord(c)] = gn
+        if c.lower() != c and len(c.lower()) == 1: cmap[ord(c.lower())] = gn
+        tp = TTGlyphPen(None); dx = sl - x0
+        p.draw(Cu2QuPen(TransformPen(tp, (1, 0, 0, 1, dx, 0)), 0.5, reverse_direction=True))
+        glyf[gn] = tp.glyph(); breiten[gn] = (round(x1 - x0 + sl + sr), round(sl))
+    fb = FontBuilder(1000, isTTF=True); fb.setupGlyphOrder(namen); fb.setupCharacterMap(cmap); fb.setupGlyf(glyf)
+    fb.setupHorizontalMetrics(breiten); fb.setupHorizontalHeader(ascent=950, descent=-250)
+    fam = f"Punze 2 {stufe}"
+    fb.setupNameTable({"familyName": fam, "styleName": "Regular", "version": "Version 2.000 beta", "uniqueFontIdentifier": f"Punze2-{stufe}",
+                       "psName": f"Punze2-{stufe}", "copyright": "Copyright 2026 Rainer Bracharz", "licenseDescription": "SIL Open Font License 1.1"})
+    fb.setupOS2(sTypoAscender=950, sTypoDescender=-250, usWinAscent=950, usWinDescent=250, sCapHeight=CAP, sxHeight=CAP, fsSelection=0x40 | 0x80)
+    fb.setupPost(); fb.setupHead(unitsPerEm=1000)
+    fb.updateHead(fontRevision=2.0)
+    gl = {c: glyphname(c) for c in ZEICHEN}; gl.update({"period": "period", "comma": "comma"})
+    fam_ = {}
+    for c in ZEICHEN: fam_.setdefault(UMLAUT.get(c, c), []).append(glyphname(c))
+    zeilen = []
+    for (l, r), v in KERN.items():
+        for a in fam_.get(l, [l] if l in ("period", "comma") else []):
+            for b in fam_.get(r, [r] if r in ("period", "comma") else []): zeilen.append(f"pos {a} {b} {v};")
+    addOpenTypeFeaturesFromString(fb.font, "feature kern {\n" + "\n".join(zeilen) + "\n} kern;\n")
+    os.makedirs(ordner, exist_ok=True); ziel = os.path.join(ordner, f"Punze2-{stufe}.ttf"); fb.save(ziel)
+    t = fb.font; t.flavor = "woff2"; t.save(ziel.replace(".ttf", ".woff2")); return ziel
+
+if __name__ == "__main__":
+    ordner = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HIER, "..", "..", "fonts", "v2")
+    for st in STUFE: print(bauen(st, ordner))
