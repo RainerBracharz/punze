@@ -29,7 +29,7 @@ PUNZE = 0.60     # Spannung aller Bögen
 WERKZEUG = os.environ.get("PUNZE_WERKZEUG", "spitz")
 TROPFEN = False   # Tropfenenden an J und Ziffern (Spitzfeder 2) verworfen: zweite Formfamilie   # "spitz" (Spitzfeder, ab 2.2) oder "breit" (Breitfeder, 2.0/2.1)
 SPITZ = {   # Spitzfeder: Stamm, Haarstrich, Achse; Serifen und senkrechte Sporne sind Haarstriche
-    "1000": dict(stamm=86, haar=23, kehle=24, eng=0, kern=1.0),
+    "1000": dict(stamm=90, haar=20, kehle=24, eng=0, kern=1.0),
     "750":  dict(stamm=82, haar=18, kehle=20, eng=-4, kern=1.1),
     "585":  dict(stamm=76, haar=16, kehle=16, eng=-8, kern=1.2),
 }
@@ -489,9 +489,9 @@ def zeichen(c, stufe):
 
 ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ)
 
-KERN = {("L", "T"): -150, ("T", "A"): -100, ("A", "T"): -100, ("L", "A"): -125, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -72,
+KERN = {("L", "T"): -150, ("T", "A"): -100, ("A", "T"): -100, ("L", "A"): -140, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -72,
         ("W", "period"): -50, ("G", "A"): -10, ("T", "E"): -20, ("S", "T"): -12, ("T", "W"): -10}
-for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -195), ("PA FA", -125), ("TY YT", -75), ("RA", -20), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
+for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -210), ("TR", -25), ("RK", -10), ("PA FA", -125), ("TY YT", -75), ("RA", -20), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
                  ("YO YC YG OY", -26), ("VO VC VG OV", -20), ("KO KC KG", -16), ("LO LC LG", -16), ("DY DV DT DW OW WO", -14), ("XO OX XC", -14), ("RV RY RW", -10), ("RT", -10), ("TJ YJ VJ PJ FJ WJ", -50)):
     for q in paare.split(): KERN.setdefault((q[0], q[1]), v)
 for l, v in (("P", -70), ("F", -70), ("V", -55), ("Y", -60), ("1", -40)):
@@ -511,7 +511,7 @@ def bauen(stufe, ordner):
     pen = TTGlyphPen(None); pen.moveTo((50, 0)); pen.lineTo((50, CAP)); pen.lineTo((450, CAP)); pen.lineTo((450, 0)); pen.closePath()
     pen.moveTo((80, 30)); pen.lineTo((420, 30)); pen.lineTo((420, CAP - 30)); pen.lineTo((80, CAP - 30)); pen.closePath()
     glyf[".notdef"] = pen.glyph(); breiten[".notdef"] = (500, 50)
-    glyf["space"] = TTGlyphPen(None).glyph(); breiten["space"] = (215, 0)
+    glyf["space"] = TTGlyphPen(None).glyph(); breiten["space"] = (190, 0)
     for c in ZEICHEN:
         p, sl, sr = zeichen(c, stufe); x0, _, x1, _ = p.bounds; gn = glyphname(c); namen.append(gn)
         if c == "Q": x0, _, x1, _ = zeichen("O", stufe)[0].bounds

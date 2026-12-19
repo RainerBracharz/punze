@@ -150,7 +150,7 @@ class Spitzfeder:
     w(phi) = haar + (stamm - haar) * min(1, f(phi) / f(90°)),  f(phi) = ((1 + cos 2(phi - achse)) / 2) ** p
     Senkrechte bekommen die volle Stammbreite, Waagrechte den Haarstrich, Diagonalen von links oben nach
     rechts unten sind kräftig, von links unten nach rechts oben fein (Achse leicht nach rechts geneigt)."""
-    def __init__(self, stamm, haar, achse=90, p=3.0):
+    def __init__(self, stamm, haar, achse=90, p=2.0):
         self.stamm, self.haar, self.achse, self.p = stamm, haar, achse, p
         self.winkel = 0; self.breite = stamm; self.staerke = haar
     def _f(self, phi): return ((1 + math.cos(2 * math.radians(phi - self.achse))) / 2) ** self.p
@@ -203,7 +203,7 @@ def _tangente(seg, feder, t, s):
     d = math.dist(a, b) or 1e-9
     return ((b[0] - a[0]) / d, (b[1] - a[1]) / d)
 
-def spur_spitz(pfad, feder, teile_je_seg=6, n=12):
+def spur_spitz(pfad, feder, teile_je_seg=1, n=24):
     out = []
     for seg in pfad.segs:
         if math.dist(seg[0], seg[3]) + math.dist(seg[0], seg[1]) + math.dist(seg[2], seg[3]) < 0.3: continue
