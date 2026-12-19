@@ -24,11 +24,12 @@ OV = 12          # Überhang runder und spitzer Formen
 SERIFE = 38      # Serife ragt so weit über die Strichkante
 SCHNABEL = 64    # Länge senkrechter Serifen an Armen und Bogenenden
 PUNZE = 0.60     # Spannung aller Bögen
-# Feingehalt: je feiner die Stufe, desto flacher liegt die Feder und desto dünner wird der Haarstrich
+# Feingehalt: je feiner die Stufe, desto flacher liegt die Feder und desto dünner wird der Haarstrich (585: mindestens 15 Einheiten)
+# eng: Zurichtung der hellen Stufen je Seite enger
 STUFE = {
-    "1000": dict(winkel=24, staerke=13, kehle=30, stamm=78),
-    "750":  dict(winkel=16, staerke=9,  kehle=24, stamm=74),
-    "585":  dict(winkel=9,  staerke=6,  kehle=18, stamm=70),
+    "1000": dict(winkel=15, staerke=11, kehle=26, stamm=78, eng=0),
+    "750":  dict(winkel=10, staerke=8,  kehle=22, stamm=74, eng=-4),
+    "585":  dict(winkel=6,  staerke=7,  kehle=18, stamm=70, eng=-8),
 }
 SB = dict(s=66, r=52, d=24, o=40, a=44)   # Vor- und Nachbreite nach Seitenform: Serife, rund, diagonal, offen, Arm
 
@@ -105,7 +106,7 @@ class Z:
         self.gerade((x0, yc), (x1 + v * 100, yc), box=box)
         xs = x1 if v > 0 else x1 + 2 * self.steil.halb_x()
         if schn == 2:
-            hs = self.steil.halb_x(); L = SCHNABEL * .55
+            hs = self.steil.halb_x(); L = SCHNABEL * .32
             self.gerade((xs - hs, yc - self.hy - L), (xs - hs, yc + self.hy + L), self.steil)
         elif schn:
             self.schnabel(xs, yc - schn * self.hy, schn, SCHNABEL + self.H)
@@ -243,7 +244,7 @@ def g_O(z):
     rx = 300 - z.hx; z.oval(0, rx, z.ry()); return "r", "r"
 def g_Q(z):
     rx = 300 - z.hx; ry = z.ry(); z.oval(0, rx, ry)
-    z.zug(Pfad(-20, CAP / 2 - ry * .92).c((70, -30), (170, -70), (300, -120)))
+    z.zug(Pfad(-10, CAP / 2 - ry * .92).c((60, -20), (140, -50), (250, -80)))
     z.unten = -1000; return "r", "r"
 def _bogen_offen_pfad(z, cx, rx, ry, oben_ende, unten_ende, k=PUNZE):
     """C-Form: von rechts oben über links nach rechts unten (nur die Mittellinie)."""
@@ -296,14 +297,15 @@ def g_U(z):
     p = Pfad(0, CAP + 60).l(0, ya).bogen(b / 2, -OV + z.hy, False, PUNZE).bogen(b, ya, True, PUNZE).l(b, CAP + 60)
     z.zug(p, box=(-2000, -100, 4000, CAP)); z.serife((0, CAP), (0, ya), oben=True); z.serife((b, CAP), (b, ya), oben=True); return "s", "s"
 def g_J(z):
-    x = 150; ya = 190
-    p = Pfad(x, CAP + 60).l(x, ya).bogen(x - 120, -OV + z.hy, False, PUNZE).c((x - 200, -OV + z.hy), (x - 250, 40), (x - 268, 100))
-    z.zug(p, box=(-2000, -100, 4000, CAP)); z.serife((x, CAP), (x, ya), oben=True); return "o", "s"
+    x = 150; ya = 230
+    p = Pfad(x, CAP + 60).l(x, ya).bogen(x - 125, -OV + z.hy, False, PUNZE).c((x - 205, -OV + z.hy), (x - 255, 30), (x - 290, 150))
+    bogenende(z, p, x - 250 - z.hx * .4, False, False, (-2000, CAP))
+    z.serife((x, CAP), (x, ya), oben=True); z.oben = CAP; return "o", "s"
 
 # ---------------------------------------------------------------- Satzzeichen, Umlaute
 def tupfer(z, x, y, g=1.0):
     """Punkt: kurzer Zug quer zur Feder, so lang wie die Feder breit ist (ergibt eine Raute)."""
-    r = math.radians(z.f.winkel + 90); L = (z.f.breite - z.f.staerke) * g
+    r = math.radians(z.f.winkel + 75); L = (z.f.breite - z.f.staerke) * 1.1 * g
     z.gerade((x - math.cos(r) * L / 2, y - math.sin(r) * L / 2), (x + math.cos(r) * L / 2, y + math.sin(r) * L / 2))
 def _hoehe_tupfer(z, g=1.0): return (z.f.breite * .62 * g) * .5 + 6
 def s_period(z): tupfer(z, 0, _hoehe_tupfer(z)); z.unten = -100; return "o", "o"
@@ -328,7 +330,7 @@ def _komma(z, x, y, kopf=False):
     v = -1 if kopf else 1; tupfer(z, x, y)
     z.zug(Pfad(x + v * 12, y).c((x + v * 26, y - v * 40), (x + v * 10, y - v * 70), (x - v * 40, y - v * 130)))
 def z_0(z):
-    rx = 214 - z.hx; z.oval(0, rx, z.ry(), k=PUNZE); return "z", "z"
+    rx = 232 - z.hx; z.oval(0, rx, z.ry(), k=PUNZE); return "z", "z"
 def z_1(z):
     z.stamm(0, kopf=""); z.oben = CAP
     z.lang((-150, CAP - 150), (0, CAP), ueber=(0, 60)); return "z", "z"
@@ -415,8 +417,8 @@ def _klammer(ri):
     return f
 def s_slash(z): z.gerade((0, -60), (300, CAP + 60)); z.unten = -1000; z.oben = 2000; return "o", "o"
 def s_endash(z): z.gerade((0, CAP * .40), (420, CAP * .40)); return "o", "o"
-def s_quotedblbase(z): _komma(z, 0, _hoehe_tupfer(z)); _komma(z, 130, _hoehe_tupfer(z)); z.unten = -1000; return "o", "o"
-def s_quotedblleft(z): _komma(z, 0, CAP - 30, True); _komma(z, 130, CAP - 30, True); z.unten = -1000; z.oben = 2000; return "o", "o"
+def s_quotedblbase(z): _komma(z, 0, _hoehe_tupfer(z)); _komma(z, 130, _hoehe_tupfer(z)); z.unten = -1000; return "d", "d"
+def s_quotedblleft(z): _komma(z, 0, CAP - 30, True); _komma(z, 130, CAP - 30, True); z.unten = -1000; z.oben = 2000; return "d", "d"
 def s_quotedblright(z): _komma(z, 0, CAP + 10); _komma(z, 130, CAP + 10); z.unten = -1000; z.oben = 2000; return "o", "o"
 ZIFFERN = {str(i): globals()["z_%d" % i] for i in range(10)}
 
@@ -435,20 +437,20 @@ def zeichen(c, stufe):
     roh = vereinige(z.teile)
     x0, y0, x1, y1 = roh.bounds
     if c in UMLAUT:   # zwei Punkte über der Mitte
-        m = (x0 + x1) / 2 + UMLAUT_DX.get(basis, 0); ya = CAP + 130
-        for d in (-100, 100): tupfer(z, m + d, ya, 1.0)
+        m = (x0 + x1) / 2 + UMLAUT_DX.get(basis, 0); ya = CAP + 118
+        for d in (-84, 84): tupfer(z, m + d, ya, .78)
         z.oben = 2000; roh = vereinige(z.teile)
     box = rechteck(-2000, z.unten, 4000, z.oben)
     p = pathops.op(roh, box, pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False)
     if links == "z":   # Ziffern: feste Dickte ZW, Zeichen mittig
         x0, _, x1, _ = p.bounds; m = (ZW - (x1 - x0)) / 2; return p, m, m
-    return p, SB[links], SB[rechts]
+    e = STUFE[stufe]["eng"]; return p, SB[links] + e, SB[rechts] + e
 
 ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ)
 
-KERN = {("L", "T"): -132, ("T", "A"): -82, ("A", "T"): -82, ("L", "A"): -40, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -72,
+KERN = {("L", "T"): -150, ("T", "A"): -82, ("A", "T"): -82, ("L", "A"): -70, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -72,
         ("W", "period"): -50, ("G", "A"): -10, ("T", "E"): -20, ("S", "T"): -12, ("T", "W"): -10}
-for paare, v in (("AV VA", -45), ("AY YA", -55), ("LV LY", -120), ("PA FA", -70), ("TY YT", -20), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
+for paare, v in (("AV VA", -45), ("AY YA", -55), ("LV LY", -150), ("PA FA", -95), ("TY YT", -50), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
                  ("YO YC YG OY", -26), ("VO VC VG OV", -20), ("KO KC KG", -16), ("LO LC LG", -16), ("DY DV DT DW OW WO", -14), ("XO OX XC", -14), ("RV RY RW", -10), ("RT", -10), ("TJ YJ VJ PJ FJ WJ", -50)):
     for q in paare.split(): KERN.setdefault((q[0], q[1]), v)
 for l, v in (("P", -70), ("F", -70), ("V", -55), ("Y", -60)):
