@@ -8,16 +8,15 @@ My first attempt at turning a type idea into an actual font. I am a consultant, 
 
 Ralf Herrmann pointed out that Punze lacks an understanding of stroke modulation: every stroke was thinned on its own (thick, thin, thick), instead of thick and thin coming from one evenly guided tool. He was right, and Version 2 is rebuilt around that.
 
-- **One tool.** Every letter is now a skeleton of centre lines. The outlines are the trace of a broad nib (a flat rectangle) moved along those lines at a fixed angle. Thick and thin follow only from the direction of a stroke relative to the nib. No stroke is modulated by hand any more.
-- **Grades are nib angles.** 1000: 24°, 750: 16°, 585: 9°. The flatter the nib, the thinner the hairlines and the more upright the stress.
-- **Two named pen manipulations, nothing else.** A steep pen (90° minus the base angle) for the thin verticals of N and M and for vertical serifs; a flat pen (0°) for the diagonal of Z.
-- **Fixed measures.** Stem width, hairline, serif length and bracket radius are the same for every letter of a grade. Serifs are constructed (thickness = hairline), brackets are the only optical correction.
-- **The punch stays.** All bowls share one taut curve tension (0.60 instead of 0.55 for a circle), so the counters still look struck rather than written.
+- **One tool.** Every letter is a skeleton of centre lines. The outlines are the trace of one pointed pen with a vertical axis moved along those lines: thick and thin follow only from the direction of a stroke. No stroke is modulated by hand, and every diagonal (Z and ẞ included) uses the same pen.
+- **Struck counters.** This is the idea behind the name. Every round letter is first drawn as a solid blank, then a punch (a superellipse with straight inner flanks) is struck out of it: O, Q, C, G, U, D, B, P, R, S, J, 0, 2, 3, 5, 6, 8, 9. The pen makes the outside, the punch makes the inside.
+- **Fixed measures.** Stem and hairline per grade: 1000: 70/22, 750: 56/20, 585: 42/18. Bowl tension 0.72 for all letters.
+- **Sizes.** 1000 for text from about 8 pt, 750 from about 9 pt. 585 is a display grade for 14 pt and larger (negative: larger still); it stays deliberately light.
+- **Checked.** Font Bakery (check-universal) without failures; every letter pair measured so that no pair touches.
 
-Source: `source/v2/feder.py` (the nib) and `source/v2/punze2.py` (the letters). Fonts: `fonts/v2`. Currently A to Z, Ä Ö Ü, ẞ, figures, € and basic punctuation; the remaining accents will follow.
+Source: `source/v2/feder.py` (the pen) and `source/v2/punze2.py` (the letters). Fonts: `fonts/v2-spitz`. Currently A to Z, Ä Ö Ü, ẞ, figures, € and basic punctuation; the remaining accents will follow.
 
 ![Before and after](specimen/v2/punze-vorher-nachher.png)
-![Skeleton and nib](specimen/v2/punze2-skelett-1000.png)
 
 ## The idea
 
