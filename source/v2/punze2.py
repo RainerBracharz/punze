@@ -26,7 +26,8 @@ SCHNABEL = 64    # Länge senkrechter Serifen an Armen und Bogenenden
 PUNZE = 0.60     # Spannung aller Bögen
 # Feingehalt: je feiner die Stufe, desto flacher liegt die Feder und desto dünner wird der Haarstrich (585: mindestens 15 Einheiten)
 # eng: Zurichtung der hellen Stufen je Seite enger
-WERKZEUG = os.environ.get("PUNZE_WERKZEUG", "spitz")   # "spitz" (Spitzfeder, ab 2.2) oder "breit" (Breitfeder, 2.0/2.1)
+WERKZEUG = os.environ.get("PUNZE_WERKZEUG", "spitz")
+TROPFEN = False   # Tropfenenden an J und Ziffern (Spitzfeder 2) verworfen: zweite Formfamilie   # "spitz" (Spitzfeder, ab 2.2) oder "breit" (Breitfeder, 2.0/2.1)
 SPITZ = {   # Spitzfeder: Stamm, Haarstrich, Achse; Serifen und senkrechte Sporne sind Haarstriche
     "1000": dict(stamm=86, haar=23, kehle=24, eng=0, kern=1.0),
     "750":  dict(stamm=82, haar=18, kehle=20, eng=-4, kern=1.1),
@@ -182,7 +183,7 @@ def bogenende(z, kurve, xT, rechts_offen, oben, box_y=None):
 def tropfenende(z, kurve, xT, rechts_offen, oben, box_y=None):
     """Spitzfeder: Bogenende als Tropfen (Kugel am Ende des Haarstrichs), wie in der klassizistischen Antiqua.
     Breitfeder: senkrecht abgeschnittenes Ende mit Schnabel (bogenende)."""
-    if WERKZEUG != "spitz": return bogenende(z, kurve, xT, rechts_offen, oben, box_y)
+    if WERKZEUG != "spitz" or not TROPFEN: return bogenende(z, kurve, xT, rechts_offen, oben, box_y)
     a = kurve.segs[0][0]; e = kurve.segs[-1][3]
     ende = a if box_y[0] <= a[1] <= box_y[1] else e
     z.zug(kurve, box=(-4000, box_y[0], 4000, box_y[1]))
@@ -213,7 +214,7 @@ def g_T(z):
 
 def g_N(z):
     b = 470; s = z.steil; hs = s.halb_x(); z.oben = CAP
-    z.stamm(0, kopf="l", f=s); z.stamm(b, fuss="", f=s)
+    z.stamm(0, kopf="l", f=s); z.stamm(b, y0=-OV, fuss="", f=s)
     d = Diag((0, CAP), (b, 0), z.f)
     for _ in range(4): d.setze(0, "l", (-hs, CAP)); d.setze(1, "r", (b + hs, -OV))
     diagonalen_zeichnen(z, [d], box=(-hs, -OV, b + hs, CAP)); return "s", "s"
@@ -273,7 +274,7 @@ def g_O(z):
     rx = 300 - z.hx; z.oval(0, rx, z.ry()); return "r", "r"
 def g_Q(z):
     rx = 300 - z.hx; ry = z.ry(); z.oval(0, rx, ry)
-    z.zug(Pfad(-10, CAP / 2 - ry * .92).c((60, -20), (140, -50), (250, -80)))
+    z.zug(Pfad(10, -OV + z.hy * .6).c((80, -36), (165, -62), (250, -80)))   # Schwanz flach aus dem Bogen: Haarstrich ohne Knoten
     z.unten = -1000; return "r", "r"
 def _bogen_offen_pfad(z, cx, rx, ry, oben_ende, unten_ende, k=PUNZE):
     """C-Form: von rechts oben über links nach rechts unten (nur die Mittellinie)."""
@@ -399,8 +400,8 @@ def z_4(z):
 def z_5(z):
     r = 188; xl = -r * .78; yk = CAP * .58
     z.arm(xl, r * .92, CAP - z.hy, 1)
-    z.gerade((xl, CAP - z.hy), (xl, yk))
-    q = Pfad(xl, yk).c((xl + 60, yk + 30), (r * .1, yk + 40), (0, yk + 40)).c((r * .7, yk + 40), (r + 10 - z.hx * .3, CAP * .44), (r + 10 - z.hx * .3, CAP * .27))
+    z.gerade((xl, CAP - z.hy), (xl, yk - 14))
+    q = Pfad(xl, yk + 18).c((xl + 60, yk + 40), (r * .1, yk + 44), (0, yk + 44)).c((r * .7, yk + 40), (r + 10 - z.hx * .3, CAP * .44), (r + 10 - z.hx * .3, CAP * .27))
     q.bogen(0, -OV + z.hy, False, PUNZE).c((-r * .5, -OV + z.hy), (-r * .9, -OV + z.hy + 6), (-r * 1.1, CAP * .30))
     tropfenende(z, q, -r * .95 - z.hx, False, False, (-2000, CAP * .40))
     v = vereinige(spur(q, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, CAP * .40, 4000, 2000), pathops.PathOp.INTERSECTION))
@@ -434,14 +435,14 @@ def z_8(z):
     return "z", "z"
 def g_sz(z):
     """ẞ: Stamm, Bogen oben, Diagonale zur Mitte, Bauch unten."""
-    z.stamm(0, y1=CAP * .82, kopf="", fuss="l"); z.unten = -OV
-    p = Pfad(0, CAP * .80).c((0, CAP * .96), (25, CAP - z.hy), (95, CAP - z.hy)).l(360, CAP - z.hy)   # Versal: gerader Stamm, enge Schulter
+    z.stamm(0, y1=CAP * .40, kopf="", fuss="l"); z.unten = -OV
+    p = Pfad(0, CAP * .30).l(0, CAP * .80).c((0, CAP * .96), (25, CAP - z.hy), (95, CAP - z.hy)).l(360, CAP - z.hy)   # Versal: gerader Stamm, enge Schulter
     z.zug(p, box=(-4000, -4000, 360 + z.hx * 0 + 30, 4000))
     d = Diag((360, CAP - z.hy), (190, CAP * .52), z.f); diagonalen_zeichnen(z, [d], box=(-4000, CAP * .50, 380, CAP + OV))
     q = Pfad(190, CAP * .52).c((330, CAP * .52), (420 - z.hx * .3, CAP * .42), (420 - z.hx * .3, CAP * .26))
     q.bogen(250, -OV + z.hy, False, PUNZE).c((200, -OV + z.hy), (165, -OV + z.hy + 4), (148, CAP * .12))
     z.zug(q)
-    if WERKZEUG == "spitz":
+    if WERKZEUG == "spitz" and TROPFEN:
         e = q.segs[-1][3]; n = q.segs[-1][2]; d = math.dist(e, n) or 1; r_ = z.f.stamm * .56
         _scheibe(z, e[0] + (n[0] - e[0]) / d * r_ * .55, e[1] + (n[1] - e[1]) / d * r_ * .55, r_)
     return "s", "r"
@@ -488,12 +489,12 @@ def zeichen(c, stufe):
 
 ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ)
 
-KERN = {("L", "T"): -150, ("T", "A"): -100, ("A", "T"): -100, ("L", "A"): -100, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -72,
+KERN = {("L", "T"): -150, ("T", "A"): -100, ("A", "T"): -100, ("L", "A"): -125, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -72,
         ("W", "period"): -50, ("G", "A"): -10, ("T", "E"): -20, ("S", "T"): -12, ("T", "W"): -10}
-for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -175), ("PA FA", -125), ("TY YT", -75), ("RA", -20), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
+for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -195), ("PA FA", -125), ("TY YT", -75), ("RA", -20), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
                  ("YO YC YG OY", -26), ("VO VC VG OV", -20), ("KO KC KG", -16), ("LO LC LG", -16), ("DY DV DT DW OW WO", -14), ("XO OX XC", -14), ("RV RY RW", -10), ("RT", -10), ("TJ YJ VJ PJ FJ WJ", -50)):
     for q in paare.split(): KERN.setdefault((q[0], q[1]), v)
-for l, v in (("P", -70), ("F", -70), ("V", -55), ("Y", -60)):
+for l, v in (("P", -70), ("F", -70), ("V", -55), ("Y", -60), ("1", -40)):
     for r in ("period", "comma"): KERN[(l, r)] = v
 
 def glyphname(c):
