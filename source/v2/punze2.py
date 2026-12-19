@@ -164,10 +164,12 @@ def ausstempeln(roh, punzen, haar):
     band = pathops.Path(); band.addPath(voll); band.stroke(haar * 1.8, pathops.LineCap.BUTT_CAP, pathops.LineJoin.MITER_JOIN, 4); band.convertConicsToQuads()
     for (x0, y0, x1, y1, eckig) in punzen:
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-        for f in (1.0, .99, .98, .97, .96, .95, .94, .93, .92, .90, .88):
+        # zuerst die Schultern runder machen (Exponent senken), erst dann den Stempel verkleinern: so bleiben die Flanken so duenn wie die Feder sie zieht
+        versuche = [(1.0, n) for n in (STEMPEL, 2.8, 2.6, 2.4, 2.2, 2.0)] + [(f, 2.0) for f in (.99, .98, .97, .96, .95, .94, .92, .90)]
+        for f, n in versuche:
             a, b = (x1 - x0) / 2 * f, (y1 - y0) / 2 * f
             xl = x0 if "l" in eckig else cx - a   # gerade Stammseite bleibt am Stamm
-            st = stempel(xl, cy - b, cx + a, cy + b, eckig)
+            st = stempel(xl, cy - b, cx + a, cy + b, eckig, n=n)
             if abs(pathops.op(st, band, pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False).area) < 1.0: break
         voll = pathops.op(voll, st, pathops.PathOp.DIFFERENCE, fix_winding=True, keep_starting_points=False)
     return voll
@@ -540,9 +542,9 @@ def zeichen(c, stufe):
 
 ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ)
 
-KERN = {("L", "T"): -150, ("T", "A"): -100, ("A", "T"): -100, ("L", "A"): -40, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -72,
+KERN = {("L", "T"): -170, ("T", "A"): -100, ("A", "T"): -100, ("L", "A"): -35, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -72,
         ("W", "period"): -50, ("G", "A"): -10, ("T", "E"): -20, ("S", "T"): -12, ("T", "W"): -10}
-for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -190), ("TR", -25), ("RK", -10), ("PA FA", -125), ("TY YT", -75), ("RA", -20), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
+for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -210), ("TR", -25), ("RK", -10), ("PA FA", -125), ("TY YT", -75), ("RA", -20), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
                  ("YO YC YG OY", -26), ("VO VC VG OV", -20), ("KO KC KG", -16), ("LO LC LG", -16), ("DY DV DT DW OW WO", -14), ("XO OX XC", -14), ("RV RY RW", -10), ("RT", -10), ("TJ YJ VJ PJ FJ WJ", -50)):
     for q in paare.split(): KERN.setdefault((q[0], q[1]), v)
 for l, v in (("P", -70), ("F", -70), ("V", -55), ("Y", -60), ("1", -40)):
