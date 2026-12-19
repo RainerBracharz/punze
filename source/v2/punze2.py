@@ -344,9 +344,9 @@ def _tupfer_breit(z, x, y, g=1.0):
     r = math.radians(z.f.winkel + 75); L = (z.f.breite - z.f.staerke) * 1.1 * g
     z.gerade((x - math.cos(r) * L / 2, y - math.sin(r) * L / 2), (x + math.cos(r) * L / 2, y + math.sin(r) * L / 2))
 def _hoehe_tupfer(z, g=1.0): return (z.f.stamm * .62 * g + 4) if isinstance(z.f, Spitzfeder) else (z.f.breite * .62 * g) * .5 + 6
-def s_period(z): tupfer(z, 0, _hoehe_tupfer(z)); z.unten = -100; return "o", "o"
+def s_period(z): tupfer(z, 0, _hoehe_tupfer(z, .9), .9); z.unten = -100; return "o", "o"
 def s_comma(z):
-    y = _hoehe_tupfer(z); tupfer(z, 0, y, 1.08); z.zug(Pfad(12, y).c((26, y - 40), (10, -70), (-40, -130))); z.unten = -300; return "o", "o"
+    y = _hoehe_tupfer(z, .9); tupfer(z, 0, y, .92); z.zug(Pfad(12, y).c((26, y - 40), (10, -70), (-40, -130))); z.unten = -300; return "o", "o"
 def s_colon(z): y = _hoehe_tupfer(z); tupfer(z, 0, y); tupfer(z, 0, CAP * .52); z.unten = -100; return "o", "o"
 def s_semicolon(z):
     s_comma(z); tupfer(z, 0, CAP * .52); return "o", "o"
@@ -399,9 +399,12 @@ def z_4(z):
     z.gerade((-200, yq), (xs + 120, yq)); return "z", "z"
 def z_5(z):
     r = 188; xl = -r * .78; yk = CAP * .58
-    z.arm(xl, r * .92, CAP - z.hy, 1)
-    z.gerade((xl, CAP - z.hy), (xl, yk - 14))
-    q = Pfad(xl, yk + 18).c((xl + 60, yk + 40), (r * .1, yk + 44), (0, yk + 44)).c((r * .7, yk + 40), (r + 10 - z.hx * .3, CAP * .44), (r + 10 - z.hx * .3, CAP * .27))
+    z.arm(xl - z.hx, r * .92, CAP - z.hy, 1)
+    # Schaft: oben bündig mit der Fahne, unten schräg abgeschnitten, parallel zum austretenden Haarstrich
+    st = vereinige(spur(Pfad(xl, CAP + 50).l(xl, yk - 120), z.f))
+    keil = _poly_([(xl - 400, yk - 40 - 400 * .62), (xl + 400, yk - 40 + 400 * .62), (xl + 400, CAP), (xl - 400, CAP)])
+    z.teile.append(pathops.op(st, keil, pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False))
+    q = Pfad(xl, yk - 12).c((xl + 50, yk + 22), (-r * .3, yk + 44), (0, yk + 44)).c((r * .7, yk + 40), (r + 10 - z.hx * .3, CAP * .44), (r + 10 - z.hx * .3, CAP * .27))
     q.bogen(0, -OV + z.hy, False, PUNZE).c((-r * .5, -OV + z.hy), (-r * .9, -OV + z.hy + 6), (-r * 1.1, CAP * .30))
     tropfenende(z, q, -r * .95 - z.hx, False, False, (-2000, CAP * .40))
     v = vereinige(spur(q, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, CAP * .40, 4000, 2000), pathops.PathOp.INTERSECTION))
@@ -435,10 +438,11 @@ def z_8(z):
     return "z", "z"
 def g_sz(z):
     """ẞ: Stamm, Bogen oben, Diagonale zur Mitte, Bauch unten."""
-    z.stamm(0, y1=CAP * .40, kopf="", fuss="l"); z.unten = -OV
-    p = Pfad(0, CAP * .30).l(0, CAP * .80).c((0, CAP * .96), (25, CAP - z.hy), (95, CAP - z.hy)).l(360, CAP - z.hy)   # Versal: gerader Stamm, enge Schulter
+    z.stamm(0, y1=CAP * .72, kopf="", fuss="l"); z.unten = -OV
+    p = Pfad(0, CAP * .72).c((0, CAP * .93), (55, CAP - z.hy), (150, CAP - z.hy)).l(360, CAP - z.hy)   # Versal: gerader Stamm, enge Schulter
     z.zug(p, box=(-4000, -4000, 360 + z.hx * 0 + 30, 4000))
-    d = Diag((360, CAP - z.hy), (190, CAP * .52), z.f); diagonalen_zeichnen(z, [d], box=(-4000, CAP * .50, 380, CAP + OV))
+    fd = Spitzfeder(z.f.stamm * .62, z.f.haar) if WERKZEUG == "spitz" else z.f   # Diagonale leichter als ein Stamm
+    d = Diag((360, CAP - z.hy), (190, CAP * .52), fd); diagonalen_zeichnen(z, [d], box=(-4000, CAP * .50, 380, CAP + OV))
     q = Pfad(190, CAP * .52).c((330, CAP * .52), (420 - z.hx * .3, CAP * .42), (420 - z.hx * .3, CAP * .26))
     q.bogen(250, -OV + z.hy, False, PUNZE).c((200, -OV + z.hy), (165, -OV + z.hy + 4), (148, CAP * .12))
     z.zug(q)
@@ -489,9 +493,9 @@ def zeichen(c, stufe):
 
 ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ)
 
-KERN = {("L", "T"): -150, ("T", "A"): -100, ("A", "T"): -100, ("L", "A"): -140, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -72,
+KERN = {("L", "T"): -150, ("T", "A"): -100, ("A", "T"): -100, ("L", "A"): -85, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -72,
         ("W", "period"): -50, ("G", "A"): -10, ("T", "E"): -20, ("S", "T"): -12, ("T", "W"): -10}
-for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -210), ("TR", -25), ("RK", -10), ("PA FA", -125), ("TY YT", -75), ("RA", -20), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
+for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -190), ("TR", -25), ("RK", -10), ("PA FA", -125), ("TY YT", -75), ("RA", -20), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
                  ("YO YC YG OY", -26), ("VO VC VG OV", -20), ("KO KC KG", -16), ("LO LC LG", -16), ("DY DV DT DW OW WO", -14), ("XO OX XC", -14), ("RV RY RW", -10), ("RT", -10), ("TJ YJ VJ PJ FJ WJ", -50)):
     for q in paare.split(): KERN.setdefault((q[0], q[1]), v)
 for l, v in (("P", -70), ("F", -70), ("V", -55), ("Y", -60), ("1", -40)):
