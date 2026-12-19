@@ -314,7 +314,7 @@ def g_O(z):
     rx = 300 - z.hx; z.oval(0, rx, z.ry()); return "r", "r"
 def g_Q(z):
     rx = 300 - z.hx; ry = z.ry(); z.oval(0, rx, ry)
-    z.zug(Pfad(10, -OV + z.hy * .6).c((80, -36), (165, -62), (250, -80)))   # Schwanz flach aus dem Bogen: Haarstrich ohne Knoten
+    z.zug(Pfad(10, -OV + z.hy * .6).c((65, -32), (130, -54), (195, -66)))   # Schwanz flach aus dem Bogen: Haarstrich ohne Knoten
     z.unten = -1000; return "r", "r"
 def _bogen_offen_pfad(z, cx, rx, ry, oben_ende, unten_ende, k=PUNZE):
     """C-Form: von rechts oben über links nach rechts unten (nur die Mittellinie)."""
@@ -379,7 +379,7 @@ def g_J(z):
 # ---------------------------------------------------------------- Satzzeichen, Umlaute
 def tupfer(z, x, y, g=1.0):
     if isinstance(z.f, Spitzfeder):   # Spitzfeder: runder Punkt, Durchmesser etwas über Stammbreite
-        r = max(z.f.stamm, 64) * .62 * g; k = .5523 * r
+        r = max(z.f.stamm, 56) * .62 * g; k = .5523 * r
         z.flaeche(kurvenflaeche([("m", (x + r, y)), ("c", (x + r, y + k), (x + k, y + r), (x, y + r)), ("c", (x - k, y + r), (x - r, y + k), (x - r, y)),
                                  ("c", (x - r, y - k), (x - k, y - r), (x, y - r)), ("c", (x + k, y - r), (x + r, y - k), (x + r, y))])); return
     _tupfer_breit(z, x, y, g)
@@ -387,7 +387,7 @@ def _tupfer_breit(z, x, y, g=1.0):
     """Punkt: kurzer Zug quer zur Feder, so lang wie die Feder breit ist (ergibt eine Raute)."""
     r = math.radians(z.f.winkel + 75); L = (z.f.breite - z.f.staerke) * 1.1 * g
     z.gerade((x - math.cos(r) * L / 2, y - math.sin(r) * L / 2), (x + math.cos(r) * L / 2, y + math.sin(r) * L / 2))
-def _hoehe_tupfer(z, g=1.0): return (max(z.f.stamm, 64) * .62 * g + 4) if isinstance(z.f, Spitzfeder) else (z.f.breite * .62 * g) * .5 + 6
+def _hoehe_tupfer(z, g=1.0): return (max(z.f.stamm, 56) * .62 * g + 4) if isinstance(z.f, Spitzfeder) else (z.f.breite * .62 * g) * .5 + 6
 def s_period(z): tupfer(z, 0, _hoehe_tupfer(z, .9), .9); z.unten = -100; return "o", "o"
 def s_comma(z):
     y = _hoehe_tupfer(z, .9); tupfer(z, 0, y, .92); z.zug(Pfad(12, y).c((26, y - 40), (10, -70), (-40, -130))); z.unten = -300; return "o", "o"
@@ -487,12 +487,12 @@ def z_8(z):
 def g_sz(z):
     """ẞ: Stamm, Bogen oben, Diagonale zur Mitte, Bauch unten."""
     z.stamm(0, y1=CAP * .72, kopf="", fuss="l"); z.unten = -OV
-    p = Pfad(0, CAP * .72).c((0, CAP * .93), (55, CAP - z.hy), (150, CAP - z.hy)).l(360, CAP - z.hy)   # Versal: gerader Stamm, enge Schulter
-    z.zug(p, box=(-4000, -4000, 360 + z.hx * 0 + 30, 4000))
+    p = Pfad(0, CAP * .72).c((0, CAP * .93), (55, CAP - z.hy), (150, CAP - z.hy)).l(410, CAP - z.hy)   # Versal: gerader Stamm, enge Schulter
+    z.zug(p, box=(-4000, -4000, 440, 4000))
     fd = Spitzfeder(z.f.stamm * .62, z.f.haar) if WERKZEUG == "spitz" else z.f   # Diagonale leichter als ein Stamm
-    d = Diag((360, CAP - z.hy), (190, CAP * .52), fd); diagonalen_zeichnen(z, [d], box=(-4000, CAP * .50, 380, CAP + OV))
-    q = Pfad(190, CAP * .52).c((330, CAP * .52), (420 - z.hx * .3, CAP * .42), (420 - z.hx * .3, CAP * .26))
-    q.bogen(250, -OV + z.hy, False, PUNZE).c((200, -OV + z.hy), (165, -OV + z.hy + 4), (148, CAP * .12))
+    d = Diag((410, CAP - z.hy), (215, CAP * .52), fd); diagonalen_zeichnen(z, [d], box=(-4000, CAP * .50, 430, CAP + OV))
+    q = Pfad(215, CAP * .52).c((370, CAP * .52), (470 - z.hx * .3, CAP * .42), (470 - z.hx * .3, CAP * .26))
+    q.bogen(285, -OV + z.hy, False, PUNZE).c((230, -OV + z.hy), (190, -OV + z.hy + 4), (168, CAP * .12))
     z.zug(q)
     if WERKZEUG == "spitz" and TROPFEN:
         e = q.segs[-1][3]; n = q.segs[-1][2]; d = math.dist(e, n) or 1; r_ = z.f.stamm * .56
@@ -532,7 +532,7 @@ def zeichen(c, stufe):
     x0, y0, x1, y1 = roh.bounds
     if c in UMLAUT:   # zwei Punkte über der Mitte
         m = (x0 + x1) / 2 + UMLAUT_DX.get(basis, 0); ya = CAP + 118
-        for d in (-78, 78): tupfer(z, m + d, ya, .66 if WERKZEUG == "spitz" else .78)
+        for d in (-100, 100): tupfer(z, m + d, ya, .66 if WERKZEUG == "spitz" else .78)
         z.oben = 2000; roh = vereinige(z.teile)
     box = rechteck(-2000, z.unten, 4000, z.oben)
     p = pathops.op(roh, box, pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False)
@@ -542,7 +542,7 @@ def zeichen(c, stufe):
 
 ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ)
 
-KERN = {("L", "T"): -170, ("T", "A"): -100, ("A", "T"): -100, ("L", "A"): -35, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -72,
+KERN = {**{("(", d): -35 for d in "0123456789"}, **{(d, ")"): -35 for d in "0123456789"}, ("L", "T"): -170, ("T", "A"): -100, ("A", "T"): -100, ("L", "A"): -35, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -110, ("N", "“"): -22, ("N", "”"): -22, ("„", "W"): -40, ("„", "V"): -40,
         ("W", "period"): -50, ("G", "A"): -10, ("T", "E"): -20, ("S", "T"): -12, ("T", "W"): -10}
 for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -210), ("TR", -25), ("RK", -10), ("PA FA", -125), ("TY YT", -75), ("RA", -20), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
                  ("YO YC YG OY", -26), ("VO VC VG OV", -20), ("KO KC KG", -16), ("LO LC LG", -16), ("DY DV DT DW OW WO", -14), ("XO OX XC", -14), ("RV RY RW", -10), ("RT", -10), ("TJ YJ VJ PJ FJ WJ", -50)):
