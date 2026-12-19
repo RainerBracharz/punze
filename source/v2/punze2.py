@@ -23,7 +23,7 @@ OV = 12          # Überhang runder und spitzer Formen
 # Stammbreite: je Stufe in STUFE (stamm)
 SERIFE = 38      # Serife ragt so weit über die Strichkante
 SCHNABEL = 64    # Länge senkrechter Serifen an Armen und Bogenenden
-PUNZE = 0.60     # Spannung aller Bögen
+PUNZE = 0.72     # Spannung aller Bögen
 # Feingehalt: je feiner die Stufe, desto flacher liegt die Feder und desto dünner wird der Haarstrich (585: mindestens 15 Einheiten)
 # eng: Zurichtung der hellen Stufen je Seite enger
 WERKZEUG = os.environ.get("PUNZE_WERKZEUG", "spitz")
@@ -170,7 +170,7 @@ def ausstempeln(roh, punzen, haar):
             a, b = (x1 - x0) / 2 * f, (y1 - y0) / 2 * f
             xl = x0 if "l" in eckig else cx - a   # gerade Stammseite bleibt am Stamm
             st = stempel(xl, cy - b, cx + a, cy + b, eckig, n=n)
-            if abs(pathops.op(st, band, pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False).area) < 1.0: break
+            if abs(pathops.op(st, band, pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False).area) < 40.0: break
         voll = pathops.op(voll, st, pathops.PathOp.DIFFERENCE, fix_winding=True, keep_starting_points=False)
     return voll
 
