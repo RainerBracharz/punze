@@ -14,7 +14,7 @@ Ralf Herrmann pointed out that Punze lacks an understanding of stroke modulation
 - **Fixed measures.** Stem width, hairline, serif length and bracket radius are the same for every letter of a grade. Serifs are constructed (thickness = hairline), brackets are the only optical correction.
 - **The punch stays.** All bowls share one taut curve tension (0.60 instead of 0.55 for a circle), so the counters still look struck rather than written.
 
-Source: `source/v2/feder.py` (the nib) and `source/v2/punze2.py` (the letters). Fonts: `fonts/v2`. Currently A to Z, Ä Ö Ü and basic punctuation; figures and the remaining accents will follow.
+Source: `source/v2/feder.py` (the nib) and `source/v2/punze2.py` (the letters). Fonts: `fonts/v2`. Currently A to Z, Ä Ö Ü, ẞ, figures, € and basic punctuation; the remaining accents will follow.
 
 ![Before and after](specimen/v2/punze-vorher-nachher.png)
 ![Skeleton and nib](specimen/v2/punze2-skelett-1000.png)

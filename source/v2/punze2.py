@@ -320,8 +320,108 @@ def s_question(z):
     z.zug(p); tupfer(z, 10, _hoehe_tupfer(z)); z.unten = -100; return "o", "o"
 def s_quotesingle(z): z.gerade((0, CAP + 10), (0, CAP * .70)); z.oben = CAP + 10; z.unten = -100; return "o", "o"
 def s_quotedbl(z): z.gerade((0, CAP + 10), (0, CAP * .70)); z.gerade((120, CAP + 10), (120, CAP * .70)); z.oben = CAP + 10; z.unten = -100; return "o", "o"
-BUCHSTABEN = {c: globals()["g_" + c] for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"}
-SATZ = {".": s_period, ",": s_comma, ":": s_colon, ";": s_semicolon, "-": s_hyphen, "!": s_exclam, "?": s_question, "'": s_quotesingle, '"': s_quotedbl}
+
+# ---------------------------------------------------------------- Ziffern (alle gleich breit), weitere Zeichen
+ZW = 540
+def _komma(z, x, y, kopf=False):
+    """Komma: Tupfer mit kurzem Schwanz. kopf=True: um 180° gedreht (öffnendes Anführungszeichen)."""
+    v = -1 if kopf else 1; tupfer(z, x, y)
+    z.zug(Pfad(x + v * 12, y).c((x + v * 26, y - v * 40), (x + v * 10, y - v * 70), (x - v * 40, y - v * 130)))
+def z_0(z):
+    rx = 214 - z.hx; z.oval(0, rx, z.ry(), k=PUNZE); return "z", "z"
+def z_1(z):
+    z.stamm(0, kopf=""); z.oben = CAP
+    z.lang((-150, CAP - 150), (0, CAP), ueber=(0, 60)); return "z", "z"
+def z_2(z):
+    r = 190; ry = z.ry(); cy = CAP * .72; z.unten = 0
+    p = Pfad(-r * 1.05, CAP * .66).c((-r * .92, CAP + OV - z.hy + 4), (-r * .3, CAP + OV - z.hy), (0, CAP + OV - z.hy))
+    p.c((r * .62, CAP + OV - z.hy), (r - z.hx * .3, CAP * .86), (r - z.hx * .3, CAP * .70))
+    p.c((r - z.hx * .3, CAP * .50), (-r * .5, CAP * .30), (-r - 10, -20))
+    bogenende(z, p, -r * .92 - z.hx, False, True, (CAP * .55, 2000))
+    v = vereinige(spur(p, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, 0, 4000, CAP * .55), pathops.PathOp.INTERSECTION))
+    z.arm(-r - 10, r + 30, z.hy, 1); return "z", "z"
+def z_3(z):
+    r = 186; ym = CAP * .54
+    p = Pfad(-r * 1.05, CAP * .70).c((-r * .9, CAP + OV - z.hy + 4), (-r * .3, CAP + OV - z.hy), (0, CAP + OV - z.hy))
+    p.c((r * .6, CAP + OV - z.hy), (r - z.hx * .4, CAP * .90), (r - z.hx * .4, CAP * .76)).c((r - z.hx * .4, CAP * .62), (r * .3, ym), (-r * .25, ym))
+    bogenende(z, p, -r * .92 - z.hx, False, True, (CAP * .62, 2000))
+    v = vereinige(spur(p, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, 0, 4000, CAP * .62), pathops.PathOp.INTERSECTION))
+    q = Pfad(-r * .25, ym).c((r * .5, ym), (r + 10 - z.hx * .3, CAP * .44), (r + 10 - z.hx * .3, CAP * .27))
+    q.bogen(0, -OV + z.hy, False, PUNZE).c((-r * .5, -OV + z.hy), (-r * .9, -OV + z.hy + 6), (-r * 1.1, CAP * .30))
+    bogenende(z, q, -r * .95 - z.hx, False, False, (-2000, CAP * .40))
+    v = vereinige(spur(q, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, CAP * .40, 4000, 2000), pathops.PathOp.INTERSECTION))
+    return "z", "z"
+def z_4(z):
+    xs = 110; yq = CAP * .27; z.oben = CAP; z.unten = 0
+    z.stamm(xs, 0, CAP, kopf="")
+    d = Diag((xs, CAP), (-200, yq), z.f)
+    for _ in range(4): d.setze(0, "r", (xs + z.hx, CAP))
+    diagonalen_zeichnen(z, [d], box=(-260, yq - z.hy, xs + z.hx, CAP))
+    z.gerade((-200, yq), (xs + 120, yq)); return "z", "z"
+def z_5(z):
+    r = 188; xl = -r * .78; yk = CAP * .58
+    z.arm(xl, r * .92, CAP - z.hy, 1)
+    z.gerade((xl, CAP - z.hy), (xl, yk))
+    q = Pfad(xl, yk).c((xl + 60, yk + 30), (r * .1, yk + 40), (0, yk + 40)).c((r * .7, yk + 40), (r + 10 - z.hx * .3, CAP * .44), (r + 10 - z.hx * .3, CAP * .27))
+    q.bogen(0, -OV + z.hy, False, PUNZE).c((-r * .5, -OV + z.hy), (-r * .9, -OV + z.hy + 6), (-r * 1.1, CAP * .30))
+    bogenende(z, q, -r * .95 - z.hx, False, False, (-2000, CAP * .40))
+    v = vereinige(spur(q, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, CAP * .40, 4000, 2000), pathops.PathOp.INTERSECTION))
+    return "z", "z"
+def z_6(z):
+    r = 196 - z.hx; ry = CAP * .30; cy = CAP * .30 + OV * 0 - OV + z.hy + (ry - z.hy) * 0
+    cy = ry - OV + z.hy * 0
+    z.oval(0, r, ry - z.hy + OV * 0, cy=cy + z.hy * 0)
+    p = Pfad(-r, cy).c((-r, CAP * .75), (-r * .4, CAP + OV - z.hy), (r * .2, CAP + OV - z.hy)).c((r * .7, CAP + OV - z.hy), (r * 1.05, CAP * .92), (r * 1.25, CAP * .80))
+    bogenende(z, p, r * .95 + z.hx, True, True, (CAP * .60, 2000))
+    v = vereinige(spur(p, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, -2000, 4000, CAP * .60), pathops.PathOp.INTERSECTION))
+    return "z", "z"
+def z_9(z):
+    r = 196 - z.hx; ry = CAP * .30; cy = CAP - ry + OV
+    z.oval(0, r, ry, cy=cy)
+    p = Pfad(r, cy).c((r, CAP * .25), (r * .4, -OV + z.hy), (-r * .2, -OV + z.hy)).c((-r * .7, -OV + z.hy), (-r * 1.05, CAP * .08), (-r * 1.25, CAP * .20))
+    bogenende(z, p, -r * .95 - z.hx, False, False, (-2000, CAP * .40))
+    v = vereinige(spur(p, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, CAP * .40, 4000, 2000), pathops.PathOp.INTERSECTION))
+    return "z", "z"
+def z_7(z):
+    r = 200; z.oben = CAP; z.unten = 0
+    z.arm(r - 20, -r, CAP - z.hy, -1)
+    d = Diag((r, CAP), (-40, 0), z.f)
+    for _ in range(4): d.setze(0, "r", (r + 10, CAP))
+    diagonalen_zeichnen(z, [d], box=(-4000, 0, r + 10, CAP)); return "z", "z"
+def z_8(z):
+    r1 = 172 - z.hx; r2 = 200 - z.hx; ym = CAP * .55
+    ry2 = (ym + OV) / 2; ry1 = (CAP + OV - ym) / 2 + z.hy / 2
+    z.oval(0, r2, ry2 - z.hy / 2, cy=ym - ry2 + z.hy / 2 - OV + z.hy / 2)
+    z.oval(0, r1, ry1 - z.hy / 2 - z.hy / 2, cy=CAP + OV - ry1 + z.hy / 2)
+    return "z", "z"
+def g_sz(z):
+    """ẞ: Stamm, Bogen oben, Diagonale zur Mitte, Bauch unten."""
+    z.stamm(0, y1=CAP * .62, kopf="", fuss="l"); z.unten = -OV
+    p = Pfad(0, CAP * .60).c((0, CAP * .90), (60, CAP + OV - z.hy), (180, CAP + OV - z.hy)).l(360, CAP + OV - z.hy)
+    z.zug(p, box=(-4000, -4000, 360 + z.hx * 0 + 30, 4000))
+    d = Diag((360, CAP - z.hy), (190, CAP * .52), z.f); diagonalen_zeichnen(z, [d], box=(-4000, CAP * .50, 380, CAP + OV))
+    q = Pfad(190, CAP * .52).c((330, CAP * .52), (420 - z.hx * .3, CAP * .42), (420 - z.hx * .3, CAP * .26))
+    q.bogen(240, -OV + z.hy, False, PUNZE).c((180, -OV + z.hy), (140, -OV + z.hy + 4), (110, CAP * .12))
+    z.zug(q); return "s", "r"
+def s_euro(z):
+    rx = 250 - z.hx; ry = z.ry(); cy = CAP / 2
+    k = _bogen_offen_pfad(z, 0, rx, ry, (1.10, .62), (1.10, -.62)); xT = rx * .93 + z.hx
+    bogenende(z, k, xT, True, True, (cy, 2000)); bogenende(z, k, xT + 8, True, False, (-2000, cy))
+    for y in (CAP * .58, CAP * .42): z.gerade((-rx - 90, y), (rx * .55, y))
+    return "o", "o"
+def _klammer(ri):
+    def f(z):
+        z.zug(Pfad(ri * 90, CAP + 90).c((ri * -60, CAP * .75), (ri * -60, CAP * .05), (ri * 90, -150))); z.unten = -1000; z.oben = 2000; return "o", "o"
+    return f
+def s_slash(z): z.gerade((0, -60), (300, CAP + 60)); z.unten = -1000; z.oben = 2000; return "o", "o"
+def s_endash(z): z.gerade((0, CAP * .40), (420, CAP * .40)); return "o", "o"
+def s_quotedblbase(z): _komma(z, 0, _hoehe_tupfer(z)); _komma(z, 130, _hoehe_tupfer(z)); z.unten = -1000; return "o", "o"
+def s_quotedblleft(z): _komma(z, 0, CAP - 30, True); _komma(z, 130, CAP - 30, True); z.unten = -1000; z.oben = 2000; return "o", "o"
+def s_quotedblright(z): _komma(z, 0, CAP + 10); _komma(z, 130, CAP + 10); z.unten = -1000; z.oben = 2000; return "o", "o"
+ZIFFERN = {str(i): globals()["z_%d" % i] for i in range(10)}
+
+BUCHSTABEN = {c: globals()["g_" + c] for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"}; BUCHSTABEN["ẞ"] = g_sz; BUCHSTABEN.update(ZIFFERN)
+SATZ = {"€": s_euro, "(": _klammer(1), ")": _klammer(-1), "/": s_slash, "–": s_endash, "„": s_quotedblbase, "“": s_quotedblleft, "”": s_quotedblright, ".": s_period, ",": s_comma, ":": s_colon, ";": s_semicolon, "-": s_hyphen, "!": s_exclam, "?": s_question, "'": s_quotesingle, '"': s_quotedbl}
 UMLAUT = {"Ä": "A", "Ö": "O", "Ü": "U"}
 UMLAUT_DX = {"A": 0}
 
@@ -340,9 +440,11 @@ def zeichen(c, stufe):
         z.oben = 2000; roh = vereinige(z.teile)
     box = rechteck(-2000, z.unten, 4000, z.oben)
     p = pathops.op(roh, box, pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False)
+    if links == "z":   # Ziffern: feste Dickte ZW, Zeichen mittig
+        x0, _, x1, _ = p.bounds; m = (ZW - (x1 - x0)) / 2; return p, m, m
     return p, SB[links], SB[rechts]
 
-ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ") + list(SATZ)
+ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ)
 
 KERN = {("L", "T"): -132, ("T", "A"): -82, ("A", "T"): -82, ("L", "A"): -40, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -72,
         ("W", "period"): -50, ("G", "A"): -10, ("T", "E"): -20, ("S", "T"): -12, ("T", "W"): -10}
