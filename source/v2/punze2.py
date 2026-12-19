@@ -15,7 +15,7 @@ Aufruf: python punze2.py [ausgabeordner]
 """
 import os, sys, math
 HIER = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HIER)
-from feder import Feder, Pfad, spur, vereinige, rechteck, kurvenflaeche
+from feder import Feder, Spitzfeder, Pfad, spur, vereinige, rechteck, kurvenflaeche
 import pathops
 
 CAP = 700
@@ -26,6 +26,12 @@ SCHNABEL = 64    # Länge senkrechter Serifen an Armen und Bogenenden
 PUNZE = 0.60     # Spannung aller Bögen
 # Feingehalt: je feiner die Stufe, desto flacher liegt die Feder und desto dünner wird der Haarstrich (585: mindestens 15 Einheiten)
 # eng: Zurichtung der hellen Stufen je Seite enger
+WERKZEUG = os.environ.get("PUNZE_WERKZEUG", "spitz")   # "spitz" (Spitzfeder, ab 2.2) oder "breit" (Breitfeder, 2.0/2.1)
+SPITZ = {   # Spitzfeder: Stamm, Haarstrich, Achse; Serifen und senkrechte Sporne sind Haarstriche
+    "1000": dict(stamm=80, haar=22, kehle=24, eng=0),
+    "750":  dict(stamm=76, haar=17, kehle=20, eng=-4),
+    "585":  dict(stamm=72, haar=16, kehle=16, eng=-8),
+}
 STUFE = {
     "1000": dict(winkel=15, staerke=11, kehle=26, stamm=78, eng=0),
     "750":  dict(winkel=10, staerke=8,  kehle=22, stamm=74, eng=-4),
@@ -36,9 +42,14 @@ SB = dict(s=66, r=52, d=24, o=40, a=44)   # Vor- und Nachbreite nach Seitenform:
 class Z:
     """Ein Zeichen im Bau."""
     def __init__(self, stufe):
-        st = STUFE[stufe]; w = st["winkel"]; e = st["staerke"]; r = math.radians(w)
-        B = (st["stamm"] - e * math.sin(r)) / math.cos(r)         # Federbreite so, dass eine Senkrechte STAMM breit wird
-        self.f = Feder(w, B, e); self.steil = self.f.gedreht(90 - w); self.flach = self.f.gedreht(0)
+        if WERKZEUG == "spitz":
+            st = SPITZ[stufe]; self.f = Spitzfeder(st["stamm"], st["haar"])
+            self.steil = Spitzfeder(st["haar"] * 1.15, st["haar"] * 1.15)   # Haarstrich-Feder für N/M-Senkrechte und Sporne
+            self.flach = Spitzfeder(st["stamm"], st["haar"], achse=57)        # Z-Diagonale: Druck entlang der Diagonale (klassische Ausnahme)
+        else:
+            st = STUFE[stufe]; w = st["winkel"]; e = st["staerke"]; r = math.radians(w)
+            B = (st["stamm"] - e * math.sin(r)) / math.cos(r)         # Federbreite so, dass eine Senkrechte STAMM breit wird
+            self.f = Feder(w, B, e); self.steil = self.f.gedreht(90 - w); self.flach = self.f.gedreht(0)
         self.hx = self.f.halb_x(); self.hy = self.f.halb_y(); self.H = 2 * self.hy; self.kehle = st["kehle"]
         self.teile = []; self.unten = -OV; self.oben = CAP + OV
     # ---------------- Grundzüge
@@ -60,8 +71,10 @@ class Z:
     def kanten(p, q, f):
         """Linke und rechte Kante eines geraden Federzugs: Funktionen y -> x."""
         L = math.dist(p, q); t = ((q[0] - p[0]) / L, (q[1] - p[1]) / L); n = (-t[1], t[0])
-        d = [n[0] * c[0] + n[1] * c[1] for c in f.ecken]; out = []
-        for o in (min(d), max(d)):
+        if hasattr(f, "versatz"): lo, hi = f.versatz(t)
+        else: d = [n[0] * c[0] + n[1] * c[1] for c in f.ecken]; lo, hi = min(d), max(d)
+        out = []
+        for o in (lo, hi):
             b = (p[0] + n[0] * o, p[1] + n[1] * o)
             out.append((lambda y, b=b: b[0] + (y - b[1]) * t[0] / t[1]) if abs(t[1]) > 1e-9 else (lambda y, b=b: b[0]))
         xa, xb = out[0](p[1]), out[1](p[1]); return (out[0], out[1]) if xa <= xb else (out[1], out[0])
@@ -304,10 +317,16 @@ def g_J(z):
 
 # ---------------------------------------------------------------- Satzzeichen, Umlaute
 def tupfer(z, x, y, g=1.0):
+    if isinstance(z.f, Spitzfeder):   # Spitzfeder: runder Punkt, Durchmesser etwas über Stammbreite
+        r = z.f.stamm * .62 * g; k = .5523 * r
+        z.flaeche(kurvenflaeche([("m", (x + r, y)), ("c", (x + r, y + k), (x + k, y + r), (x, y + r)), ("c", (x - k, y + r), (x - r, y + k), (x - r, y)),
+                                 ("c", (x - r, y - k), (x - k, y - r), (x, y - r)), ("c", (x + k, y - r), (x + r, y - k), (x + r, y))])); return
+    _tupfer_breit(z, x, y, g)
+def _tupfer_breit(z, x, y, g=1.0):
     """Punkt: kurzer Zug quer zur Feder, so lang wie die Feder breit ist (ergibt eine Raute)."""
     r = math.radians(z.f.winkel + 75); L = (z.f.breite - z.f.staerke) * 1.1 * g
     z.gerade((x - math.cos(r) * L / 2, y - math.sin(r) * L / 2), (x + math.cos(r) * L / 2, y + math.sin(r) * L / 2))
-def _hoehe_tupfer(z, g=1.0): return (z.f.breite * .62 * g) * .5 + 6
+def _hoehe_tupfer(z, g=1.0): return (z.f.stamm * .62 * g + 4) if isinstance(z.f, Spitzfeder) else (z.f.breite * .62 * g) * .5 + 6
 def s_period(z): tupfer(z, 0, _hoehe_tupfer(z)); z.unten = -100; return "o", "o"
 def s_comma(z):
     y = _hoehe_tupfer(z); tupfer(z, 0, y); z.zug(Pfad(12, y).c((26, y - 40), (10, -70), (-40, -130))); z.unten = -300; return "o", "o"
@@ -444,7 +463,7 @@ def zeichen(c, stufe):
     p = pathops.op(roh, box, pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False)
     if links == "z":   # Ziffern: feste Dickte ZW, Zeichen mittig
         x0, _, x1, _ = p.bounds; m = (ZW - (x1 - x0)) / 2; return p, m, m
-    e = STUFE[stufe]["eng"]; return p, SB[links] + e, SB[rechts] + e
+    e = (SPITZ if WERKZEUG == "spitz" else STUFE)[stufe]["eng"]; return p, SB[links] + e, SB[rechts] + e
 
 ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ)
 
@@ -499,5 +518,5 @@ def bauen(stufe, ordner):
     t = fb.font; t.flavor = "woff2"; t.save(ziel.replace(".ttf", ".woff2")); return ziel
 
 if __name__ == "__main__":
-    ordner = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HIER, "..", "..", "fonts", "v2")
+    ordner = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HIER, "..", "..", "fonts", "v2-spitz" if WERKZEUG == "spitz" else "v2")
     for st in STUFE: print(bauen(st, ordner))
