@@ -27,6 +27,7 @@ PUNZE = 0.60     # Spannung aller Bögen
 # Feingehalt: je feiner die Stufe, desto flacher liegt die Feder und desto dünner wird der Haarstrich (585: mindestens 15 Einheiten)
 # eng: Zurichtung der hellen Stufen je Seite enger
 WERKZEUG = os.environ.get("PUNZE_WERKZEUG", "spitz")
+STEMPEL = 3.0    # Exponent der gestempelten Punze in O, Q, 0 (2 = Ellipse wie die Feder, hoeher = flachere Flanken)
 TROPFEN = False   # Tropfenenden an J und Ziffern (Spitzfeder 2) verworfen: zweite Formfamilie   # "spitz" (Spitzfeder, ab 2.2) oder "breit" (Breitfeder, 2.0/2.1)
 SPITZ = {   # Spitzfeder: Stamm, Haarstrich, Achse; Serifen und senkrechte Sporne sind Haarstriche
     "1000": dict(stamm=90, haar=20, kehle=24, eng=0, kern=1.0),
@@ -52,7 +53,7 @@ class Z:
             B = (st["stamm"] - e * math.sin(r)) / math.cos(r)         # Federbreite so, dass eine Senkrechte STAMM breit wird
             self.f = Feder(w, B, e); self.steil = self.f.gedreht(90 - w); self.flach = self.f.gedreht(0)
         self.hx = self.f.halb_x(); self.hy = self.f.halb_y(); self.H = 2 * self.hy; self.kehle = st["kehle"]
-        self.teile = []; self.unten = -OV; self.oben = CAP + OV
+        self.teile = []; self.punzen = []; self.unten = -OV; self.oben = CAP + OV
     # ---------------- Grundzüge
     def zug(self, pfad, feder=None, box=None):
         """Ein Federzug. box (x0, y0, x1, y1): Strich dort sauber abschneiden, wo er auf eine Serife oder die Linie trifft."""
@@ -131,8 +132,45 @@ class Z:
     def oval(self, cx, rx, ry, cy=CAP / 2, k=PUNZE):
         p = Pfad(cx + rx, cy)
         p.bogen(cx, cy + ry, False, k).bogen(cx - rx, cy, True, k).bogen(cx, cy - ry, False, k).bogen(cx + rx, cy, True, k)
-        return self.zug(p)
+        self.zug(p)
+        a = rx - self.f.stamm / 2; b = ry - self.f.haar / 2
+        self.punze(cx - a, cy - b, cx + a, cy + b); return p
+    def punze(self, x0, y0, x1, y1, eckig=""):
+        """Punze anmelden: Innenraum, der aus dem vollen Rohling ausgestempelt wird.
+        Alle Punzen sind derselbe Stempeltyp (Superellipse, Exponent STEMPEL); eckig="l" macht die Seite am Stamm gerade mit scharfen Ecken."""
+        self.punzen.append((x0, y0, x1, y1, eckig))
     def ry(self): return CAP / 2 + OV - self.hy   # Mittellinie runder Formen, damit sie oben und unten um OV überstehen
+
+
+def superellipse(cx, cy, a, b, n, k=240):
+    pts = []
+    for i in range(k):
+        t = 2 * math.pi * i / k; c, s_ = math.cos(t), math.sin(t)
+        pts.append((cx + a * math.copysign(abs(c) ** (2 / n), c), cy + b * math.copysign(abs(s_) ** (2 / n), s_)))
+    return _poly_(pts)
+def stempel(x0, y0, x1, y1, eckig="", n=None, k=240):
+    n = n or STEMPEL; cx, cy, a, b = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2
+    p = superellipse(cx, cy, a, b, n, k)
+    if "l" in eckig: p = pathops.op(p, rechteck(x0, y0, cx, y1), pathops.PathOp.UNION, fix_winding=True, keep_starting_points=False)
+    return p
+def ausstempeln(roh, punzen, haar):
+    """Rohling voll machen (alle Innenraeume schliessen) und jede Punze ausschlagen.
+    Wo eine Punze der Aussenkontur naeher als ein Haarstrich kaeme, wird der Stempel etwas kleiner gemacht."""
+    voll = pathops.Path()
+    for c in roh.contours:
+        q = pathops.Path(); q.addPath(c); q.fillType = pathops.FillType.WINDING
+        q = pathops.op(q, q, pathops.PathOp.UNION, fix_winding=True, keep_starting_points=False)
+        voll = pathops.op(voll, q, pathops.PathOp.UNION, fix_winding=True, keep_starting_points=False)
+    band = pathops.Path(); band.addPath(voll); band.stroke(haar * 1.8, pathops.LineCap.BUTT_CAP, pathops.LineJoin.MITER_JOIN, 4); band.convertConicsToQuads()
+    for (x0, y0, x1, y1, eckig) in punzen:
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        for f in (1.0, .99, .98, .97, .96, .95, .94, .93, .92, .90, .88):
+            a, b = (x1 - x0) / 2 * f, (y1 - y0) / 2 * f
+            xl = x0 if "l" in eckig else cx - a   # gerade Stammseite bleibt am Stamm
+            st = stempel(xl, cy - b, cx + a, cy + b, eckig)
+            if abs(pathops.op(st, band, pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False).area) < 1.0: break
+        voll = pathops.op(voll, st, pathops.PathOp.DIFFERENCE, fix_winding=True, keep_starting_points=False)
+    return voll
 
 
 # ---------------------------------------------------------------- Diagonalen mit Scheiteln
@@ -261,9 +299,7 @@ def g_K(z):
     z.stamm(0); z.unten, z.oben = 0, CAP; xj = 0; yj = CAP * .36; xt = 410
     z.lang((xj, yj), (xt, CAP), box=(z.hx * .3, 0, 4000, CAP)); z.serife((xt, CAP), (xj, yj), oben=True)
     ym = yj + (CAP - yj) * .30; xm = xj + (xt - xj) * .30
-    yb = z.f.haar * .5   # Bein wie beim R: ausschwingender Zug, flach auf der Grundlinie auslaufend
-    xm2 = xj + (xt - xj) * .22; ym2 = yj + (CAP - yj) * .22
-    z.zug(Pfad(xm2, ym2).c((xm2 + 120, ym * .52), (xt - 40, yb + 40), (xt + 90, yb)).l(xt + 140, yb), box=(-2000, 0, 4000, CAP))
+    z.lang((xm, ym), (xt + 60, 0), ueber=(0, 80), box=(-2000, 0, 4000, CAP)); z.serife((xt + 60, 0), (xm, ym), "r")
     return "s", "d"
 def g_Z(z):
     w = 450; fl = z.flach; z.unten, z.oben = 0, CAP
@@ -276,7 +312,7 @@ def g_O(z):
     rx = 300 - z.hx; z.oval(0, rx, z.ry()); return "r", "r"
 def g_Q(z):
     rx = 300 - z.hx; ry = z.ry(); z.oval(0, rx, ry)
-    z.zug(Pfad(-30, -OV + z.hy * .5).c((60, -50), (150, -100), (230, -96)).c((270, -94), (300, -84), (330, -70)))   # Schwanz flach aus dem Bogen: Haarstrich ohne Knoten
+    z.zug(Pfad(10, -OV + z.hy * .6).c((80, -36), (165, -62), (250, -80)))   # Schwanz flach aus dem Bogen: Haarstrich ohne Knoten
     z.unten = -1000; return "r", "r"
 def _bogen_offen_pfad(z, cx, rx, ry, oben_ende, unten_ende, k=PUNZE):
     """C-Form: von rechts oben über links nach rechts unten (nur die Mittellinie)."""
@@ -290,12 +326,14 @@ def g_C(z):
     rx = 290 - z.hx; ry = z.ry(); cy = CAP / 2
     k = _bogen_offen_pfad(z, 0, rx, ry, (1.10, .62), (1.10, -.62)); xT = rx * .93 + z.hx
     v = bogenende(z, k, xT, True, True, (cy, 2000)); bogenende(z, k, xT + 8, True, False, (-2000, cy))
+    a = rx - z.f.stamm / 2; b = ry - z.f.haar / 2; z.punze(-a, cy - b, a, cy + b)
     return "r", "o"
 def g_G(z):
     rx = 300 - z.hx; ry = z.ry(); cy = CAP / 2
     k = _bogen_offen_pfad(z, 0, rx, ry, (1.10, .62), (.97, -.55)); xT = rx * .93 + z.hx
     xs = rx * .97; bogenende(z, k, xT, True, True, (cy, 2000)); z.teile.append(pathops.op(vereinige(spur(k, z.f)), rechteck(-4000, -2000, xs + z.hx, cy), pathops.PathOp.INTERSECTION))
-    z.stamm(xs, cy - ry * .62, CAP * .45, fuss="", kopf="l"); return "r", "s"
+    z.stamm(xs, cy - ry * .62, CAP * .45, fuss="", kopf="l")
+    a = rx - z.f.stamm / 2; b = ry - z.f.haar / 2; z.punze(-a, cy - b, min(a, xs - z.f.stamm / 2 - 2), cy + b); return "r", "s"
 def g_S(z):
     rx = 206; cy = CAP / 2; ry = z.ry(); o = rx * .94; k = PUNZE
     p = Pfad(o * 1.06, cy + ry * .55)
@@ -314,6 +352,7 @@ def _bauch(z, yo, yu, w, k=PUNZE):
     ym = (yo + yu) / 2; h = (yo - yu) / 2; g = w * .40
     p = Pfad(0, yo).l(g, yo).c((g + (w - g) * k, yo), (w, ym + h * k), (w, ym)).c((w, ym - h * k), (g + (w - g) * k, yu), (g, yu)).l(0, yu)
     z.zug(p)
+    z.punze(z.f.stamm / 2, yu + z.f.haar / 2, w - z.f.stamm / 2, yo - z.f.haar / 2, eckig="l")
 def g_D(z):
     z.stamm(0, fuss="l", kopf="l"); _bauch(z, CAP - z.hy, z.hy, 530 - z.hx); return "s", "r"
 def g_B(z):
@@ -323,12 +362,12 @@ def g_P(z):
     z.stamm(0, kopf="l"); _bauch(z, CAP - z.hy, CAP * .45, 420 - z.hx); return "s", "r"
 def g_R(z):
     z.stamm(0, kopf="l"); yu = CAP * .47; _bauch(z, CAP - z.hy, yu, 404 - z.hx); z.unten = 0
-    xa = 200; yb = z.f.haar * .5   # Bein als ausschwingender Zug: steil abwärts, auf der Grundlinie flach nach rechts (Haarstrich aus der Feder)
-    z.zug(Pfad(xa - 25, yu + 40).c((xa + 80, yu * .62), (330, yb + 40), (470, yb)).l(520, yb), box=(-2000, 0, 4000, yu)); return "s", "d"
+    xa = 200; z.lang((xa, yu), (470, 0), ueber=(0, 80), box=(-2000, 0, 4000, CAP)); z.serife((470, 0), (xa, yu), "r"); return "s", "d"
 def g_U(z):
     b = 452; ry = 250; ya = ry + z.hy - OV
     p = Pfad(0, CAP + 60).l(0, ya).bogen(b / 2, -OV + z.hy, False, PUNZE).bogen(b, ya, True, PUNZE).l(b, CAP + 60)
-    z.zug(p, box=(-2000, -100, 4000, CAP)); z.serife((0, CAP), (0, ya), oben=True); z.serife((b, CAP), (b, ya), oben=True); return "s", "s"
+    z.zug(p, box=(-2000, -100, 4000, CAP)); z.serife((0, CAP), (0, ya), oben=True); z.serife((b, CAP), (b, ya), oben=True)
+    y0 = -OV + z.hy + z.f.haar / 2; z.punze(z.f.stamm / 2, y0, b - z.f.stamm / 2, 2 * ya - y0); return "s", "s"
 def g_J(z):
     x = 150; ya = 230
     p = Pfad(x, CAP + 60).l(x, ya).bogen(x - 125, -OV + z.hy, False, PUNZE).c((x - 205, -OV + z.hy), (x - 255, 30), (x - 290, 150))
@@ -483,6 +522,7 @@ def zeichen(c, stufe):
     basis = UMLAUT.get(c, c); fn = BUCHSTABEN.get(basis) or SATZ[basis]
     links, rechts = fn(z)
     roh = vereinige(z.teile)
+    if z.punzen and STEMPEL: roh = ausstempeln(roh, z.punzen, z.f.haar); z.teile = [roh]
     x0, y0, x1, y1 = roh.bounds
     if c in UMLAUT:   # zwei Punkte über der Mitte
         m = (x0 + x1) / 2 + UMLAUT_DX.get(basis, 0); ya = CAP + 118
