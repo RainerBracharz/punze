@@ -555,6 +555,8 @@ for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -205), ("TR", -25), (
 for l, v in (("P", -70), ("F", -70), ("V", -55), ("Y", -60), ("1", -40)):
     for r in ("period", "comma"): KERN[(l, r)] = v
 
+KERN_STUFE = {"585": {("T", "Y"): 0, ("Y", "T"): 0}}   # Abweichungen je Stufe (Endwert), nach Rainers Wahl
+
 def glyphname(c):
     from fontTools import agl
     return agl.UV2AGL.get(ord(c), f"uni{ord(c):04X}")
@@ -590,7 +592,8 @@ def bauen(stufe, ordner):
     fam_ = {}
     for c in ZEICHEN: fam_.setdefault(UMLAUT.get(c, c), []).append(glyphname(c))
     zeilen = []; kf = SPITZ[stufe].get("kern", 1.0) if WERKZEUG == "spitz" else 1.0
-    for (l, r), v in KERN.items():
+    for (l, r), v0 in KERN.items():
+        v = KERN_STUFE.get(stufe, {}).get((l, r), v0 * kf) / kf if kf else v0
         for a in fam_.get(l, [l] if l in ("period", "comma") else []):
             for b in fam_.get(r, [r] if r in ("period", "comma") else []): zeilen.append(f"pos {a} {b} {round(v * kf)};")
     addOpenTypeFeaturesFromString(fb.font, "feature kern {\n" + "\n".join(zeilen) + "\n} kern;\n")
