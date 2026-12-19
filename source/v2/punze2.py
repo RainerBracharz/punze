@@ -304,7 +304,7 @@ def g_K(z):
     z.lang((xm, ym), (xt + 60, 0), ueber=(0, 80), box=(-2000, 0, 4000, CAP)); z.serife((xt + 60, 0), (xm, ym), "r")
     return "s", "d"
 def g_Z(z):
-    w = 450; fl = z.flach; z.unten, z.oben = 0, CAP
+    w = 450; fl = z.f; z.unten, z.oben = 0, CAP   # gleiche Feder wie alle Diagonalen (keine Ausnahme mehr)
     z.arm(w - 40, 0, CAP - z.hy, -1); z.arm(40, w + 16, z.hy, 1)
     d = Diag((0, 0), (w, CAP), fl)
     for _ in range(4): d.setze(0, "l", (0, 0)); d.setze(1, "r", (w, CAP))
@@ -494,7 +494,7 @@ def g_sz(z):
     z.stamm(0, y1=CAP * .72, kopf="", fuss="l"); z.unten = -OV
     p = Pfad(0, CAP * .72).c((0, CAP * .93), (55, CAP - z.hy), (150, CAP - z.hy)).l(410, CAP - z.hy)   # Versal: gerader Stamm, enge Schulter
     z.zug(p, box=(-4000, -4000, 440, 4000))
-    fd = Spitzfeder(z.f.stamm * .62, z.f.haar) if WERKZEUG == "spitz" else z.f   # Diagonale leichter als ein Stamm
+    fd = z.f   # gleiche Feder wie alle Diagonalen
     d = Diag((410, CAP - z.hy), (215, CAP * .52), fd); diagonalen_zeichnen(z, [d], box=(-4000, CAP * .50, 430, CAP + OV))
     q = Pfad(215, CAP * .52).c((370, CAP * .52), (470 - z.hx * .3, CAP * .42), (470 - z.hx * .3, CAP * .26))
     q.bogen(285, -OV + z.hy, False, PUNZE).c((230, -OV + z.hy), (190, -OV + z.hy + 4), (168, CAP * .12))
@@ -547,9 +547,9 @@ def zeichen(c, stufe):
 
 ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ)
 
-KERN = {**{("(", d): -35 for d in "0123456789"}, **{(d, ")"): -35 for d in "0123456789"}, ("L", "T"): -170, ("T", "A"): -100, ("A", "T"): -100, ("L", "A"): -35, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -110, ("N", "“"): -22, ("N", "”"): -22, ("„", "W"): -40, ("„", "V"): -40,
+KERN = {**{("(", d): -35 for d in "0123456789"}, **{(d, ")"): -35 for d in "0123456789"}, ("L", "T"): -190, ("T", "A"): -115, ("A", "T"): -115, ("L", "A"): -35, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -110, ("N", "“"): -22, ("N", "”"): -22, ("„", "W"): -40, ("„", "V"): -40,
         ("W", "period"): -50, ("G", "A"): -10, ("T", "E"): -20, ("S", "T"): -12, ("T", "W"): -10}
-for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -210), ("TR", -25), ("RK", -10), ("PA FA", -125), ("TY YT", -75), ("RA", -20), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
+for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -205), ("TR", -25), ("RK", -10), ("PA FA", -145), ("TY YT", -95), ("RA", -35), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
                  ("YO YC YG OY", -26), ("VO VC VG OV", -20), ("KO KC KG", -16), ("LO LC LG", -16), ("DY DV DT DW OW WO", -14), ("XO OX XC", -14), ("RV RY RW", -10), ("RT", -10), ("TJ YJ VJ PJ FJ WJ", -50)):
     for q in paare.split(): KERN.setdefault((q[0], q[1]), v)
 for l, v in (("P", -70), ("F", -70), ("V", -55), ("Y", -60), ("1", -40)):
@@ -569,7 +569,7 @@ def bauen(stufe, ordner):
     pen = TTGlyphPen(None); pen.moveTo((50, 0)); pen.lineTo((50, CAP)); pen.lineTo((450, CAP)); pen.lineTo((450, 0)); pen.closePath()
     pen.moveTo((80, 30)); pen.lineTo((420, 30)); pen.lineTo((420, CAP - 30)); pen.lineTo((80, CAP - 30)); pen.closePath()
     glyf[".notdef"] = pen.glyph(); breiten[".notdef"] = (500, 50)
-    glyf["space"] = TTGlyphPen(None).glyph(); breiten["space"] = (190, 0)
+    glyf["space"] = TTGlyphPen(None).glyph(); breiten["space"] = (172, 0)
     for c in ZEICHEN:
         p, sl, sr = zeichen(c, stufe); x0, _, x1, _ = p.bounds; gn = glyphname(c); namen.append(gn)
         if c == "Q": x0, _, x1, _ = zeichen("O", stufe)[0].bounds
