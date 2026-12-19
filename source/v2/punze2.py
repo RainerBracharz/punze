@@ -280,10 +280,10 @@ def _v(z, x0, x1, xm, serifen=(True, True)):
 def g_V(z): _v(z, 0, 540, 270); return "d", "d"
 def g_W(z):
     z.oben = CAP; t = (0, 200, 390, 580, 780); f = z.f
-    d = [Diag((t[0], CAP), (t[1], 0), f), Diag((t[1], 0), (t[2], CAP), f), Diag((t[2], CAP), (t[3], 0), f), Diag((t[3], 0), (t[4], CAP), f)]
+    d = [Diag((t[0], CAP), (t[1], 0), f), Diag((t[1], 0), (t[2], CAP * .88), f), Diag((t[2], CAP * .88), (t[3], 0), f), Diag((t[3], 0), (t[4], CAP), f)]
     for _ in range(4):
         for x in d: x.schnitte = []
-        scheitel(d[0], 1, d[1], 0, (t[1], -OV)); scheitel(d[1], 1, d[2], 0, (t[2], CAP)); scheitel(d[2], 1, d[3], 0, (t[3], -OV))
+        scheitel(d[0], 1, d[1], 0, (t[1], -OV)); scheitel(d[1], 1, d[2], 0, (t[2], CAP * .88)); scheitel(d[2], 1, d[3], 0, (t[3], -OV))
     diagonalen_zeichnen(z, d)
     z.serife((t[0], CAP), tuple(d[0].e[1]), oben=True); z.serife((t[4], CAP), tuple(d[3].e[0]), oben=True); return "d", "d"
 def g_X(z):
@@ -417,8 +417,10 @@ def _komma(z, x, y, kopf=False):
 def z_0(z):
     rx = 232 - z.hx; z.oval(0, rx, z.ry(), k=PUNZE); return "z", "z"
 def z_1(z):
-    z.stamm(0, kopf=""); z.oben = CAP
-    z.lang((-185, CAP - 170), (0, CAP), ueber=(0, 60)); return "z", "z"
+    z.stamm(0, kopf="", fuss=""); z.oben = CAP; z.unten = 0
+    z.lang((-185, CAP - 170), (0, CAP), ueber=(0, 60))
+    z.arm(0, -150, z.hy); z.arm(0, 150, z.hy)   # Fuß: füllt die Ziffernbreite
+    return "z", "z"
 def z_2(z):
     r = 190; ry = z.ry(); cy = CAP * .72; z.unten = 0
     p = Pfad(-r * 1.05, CAP * .66).c((-r * .92, CAP + OV - z.hy + 4), (-r * .3, CAP + OV - z.hy), (0, CAP + OV - z.hy))
@@ -550,7 +552,7 @@ ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ)
 KERN = {("L", "T"): -190, ("T", "A"): -115, ("A", "T"): -115, ("L", "A"): -35, ("A", "A"): 20, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("N", "“"): -22, ("N", "”"): -22, ("„", "W"): -40, ("„", "V"): -40,
         ("G", "A"): -10, ("T", "E"): -20, ("S", "T"): -12, ("T", "W"): -10}
 for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -230), ("TR", -25), ("RK", -10), ("PA FA", -145), ("TY YT", -50), ("RA", -10), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
-                 ("YO YC YG OY", -26), ("VO VC VG OV", -20), ("KO KC KG", -16), ("LO LC LG", -16), ("DY DV DT DW OW WO", -14), ("XO OX XC", -14), ("RV RY RW", -10), ("RT", -10), ("TJ YJ VJ PJ FJ WJ", -50)):
+                 ("YO YC YG OY", -26), ("VO VC VG OV", -20), ("KO KC KG", -16), ("LO LC LG", -16), ("DY DV DT DW OW WO", -14), ("XO OX XC", -14), ("RV RY RW", -10), ("RT", -10), ("TJ YJ VJ PJ FJ WJ", -50), ("LB LD LE LF LH LI LK LL LM LN LP LR", -28)):
     for q in paare.split(): KERN.setdefault((q[0], q[1]), v)
 for l, v in (("P", -85), ("F", -90), ("V", -80), ("Y", -95), ("W", -60), ("T", -130)):   # keine Ziffern: tabellarisch
     for r in ("period", "comma"): KERN[(l, r)] = v
