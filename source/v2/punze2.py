@@ -547,15 +547,15 @@ def zeichen(c, stufe):
 
 ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ)
 
-KERN = {("L", "T"): -190, ("T", "A"): -115, ("A", "T"): -115, ("L", "A"): -35, ("A", "A"): 20, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -110, ("N", "“"): -22, ("N", "”"): -22, ("„", "W"): -40, ("„", "V"): -40,
-        ("W", "period"): -50, ("G", "A"): -10, ("T", "E"): -20, ("S", "T"): -12, ("T", "W"): -10}
-for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -230), ("TR", -25), ("RK", -10), ("PA FA", -145), ("TY YT", -50), ("RA", -35), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
+KERN = {("L", "T"): -190, ("T", "A"): -115, ("A", "T"): -115, ("L", "A"): -35, ("A", "A"): 20, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("N", "“"): -22, ("N", "”"): -22, ("„", "W"): -40, ("„", "V"): -40,
+        ("G", "A"): -10, ("T", "E"): -20, ("S", "T"): -12, ("T", "W"): -10}
+for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -230), ("TR", -25), ("RK", -10), ("PA FA", -145), ("TY YT", -50), ("RA", -10), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
                  ("YO YC YG OY", -26), ("VO VC VG OV", -20), ("KO KC KG", -16), ("LO LC LG", -16), ("DY DV DT DW OW WO", -14), ("XO OX XC", -14), ("RV RY RW", -10), ("RT", -10), ("TJ YJ VJ PJ FJ WJ", -50)):
     for q in paare.split(): KERN.setdefault((q[0], q[1]), v)
-for l, v in (("P", -70), ("F", -70), ("V", -55), ("Y", -60)):   # keine Ziffern: tabellarisch
+for l, v in (("P", -85), ("F", -90), ("V", -80), ("Y", -95), ("W", -60), ("T", -130)):   # keine Ziffern: tabellarisch
     for r in ("period", "comma"): KERN[(l, r)] = v
 
-KERN_STUFE = {"585": {("T", "Y"): 0, ("Y", "T"): 0, ("L", "Y"): -235, ("L", "V"): -235}}   # Abweichungen je Stufe (Endwert), nach Rainers Wahl
+KERN_STUFE = {"750": {("T", "Y"): -35, ("Y", "T"): -35}, "585": {("T", "Y"): 0, ("Y", "T"): 0, ("L", "Y"): -235, ("L", "V"): -235, ("L", "A"): -22}}   # Abweichungen je Stufe (Endwert), nach Rainers Wahl
 
 def glyphname(c):
     from fontTools import agl
