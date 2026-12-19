@@ -31,15 +31,15 @@ STEMPEL = 3.0    # Exponent der gestempelten Punze in O, Q, 0 (2 = Ellipse wie d
 TROPFEN = False   # Tropfenenden an J und Ziffern (Spitzfeder 2) verworfen: zweite Formfamilie   # "spitz" (Spitzfeder, ab 2.2) oder "breit" (Breitfeder, 2.0/2.1)
 SPITZ = {   # Spitzfeder: Stamm, Haarstrich, Achse; Serifen und senkrechte Sporne sind Haarstriche
     "1000": dict(stamm=70, haar=22, kehle=24, eng=0, kern=1.0),
-    "750":  dict(stamm=56, haar=19, kehle=20, eng=-4, kern=1.1),
-    "585":  dict(stamm=42, haar=16, kehle=16, eng=-8, kern=1.2),
+    "750":  dict(stamm=56, haar=20, kehle=20, eng=-4, kern=1.1),
+    "585":  dict(stamm=42, haar=18, kehle=16, eng=-8, kern=1.2),
 }
 STUFE = {
     "1000": dict(winkel=15, staerke=11, kehle=26, stamm=78, eng=0),
     "750":  dict(winkel=10, staerke=8,  kehle=22, stamm=74, eng=-4),
     "585":  dict(winkel=6,  staerke=7,  kehle=18, stamm=70, eng=-8),
 }
-SB = dict(s=66, r=52, d=24, o=40, a=44)   # Vor- und Nachbreite nach Seitenform: Serife, rund, diagonal, offen, Arm
+SB = dict(s=66, r=52, d=24, o=40, a=44, k=5)   # k: Innenseite der Klammern (statt Kerning, Ziffern sind tabellarisch)   # Vor- und Nachbreite nach Seitenform: Serife, rund, diagonal, offen, Arm
 
 class Z:
     """Ein Zeichen im Bau."""
@@ -511,7 +511,7 @@ def s_euro(z):
     return "o", "o"
 def _klammer(ri):
     def f(z):
-        z.zug(Pfad(ri * 90, CAP + 90).c((ri * -60, CAP * .75), (ri * -60, CAP * .05), (ri * 90, -150))); z.unten = -1000; z.oben = 2000; return "o", "o"
+        z.zug(Pfad(ri * 90, CAP + 90).c((ri * -60, CAP * .75), (ri * -60, CAP * .05), (ri * 90, -150))); z.unten = -1000; z.oben = 2000; return ("o", "k") if ri > 0 else ("k", "o")
     return f
 def s_slash(z): z.gerade((0, -60), (300, CAP + 60)); z.unten = -1000; z.oben = 2000; return "o", "o"
 def s_endash(z): z.gerade((0, CAP * .40), (420, CAP * .40), _strichfeder(z)); return "o", "o"
@@ -536,8 +536,8 @@ def zeichen(c, stufe):
     if z.punzen and STEMPEL: roh = ausstempeln(roh, z.punzen, z.f.haar); z.teile = [roh]
     x0, y0, x1, y1 = roh.bounds
     if c in UMLAUT:   # zwei Punkte über der Mitte
-        m = (x0 + x1) / 2 + UMLAUT_DX.get(basis, 0); ya = CAP + 118
-        for d in (-100, 100): tupfer(z, m + d, ya, .66 if WERKZEUG == "spitz" else .78)
+        m = (x0 + x1) / 2 + UMLAUT_DX.get(basis, 0); ya = CAP + 98
+        for d in (-100, 100): tupfer(z, m + d, ya, .60 if WERKZEUG == "spitz" else .78)
         z.oben = 2000; roh = vereinige(z.teile)
     box = rechteck(-2000, z.unten, 4000, z.oben)
     p = pathops.op(roh, box, pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False)
@@ -547,15 +547,15 @@ def zeichen(c, stufe):
 
 ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ)
 
-KERN = {**{("(", d): -35 for d in "0123456789"}, **{(d, ")"): -35 for d in "0123456789"}, ("L", "T"): -190, ("T", "A"): -115, ("A", "T"): -115, ("L", "A"): -35, ("A", "A"): 20, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -110, ("N", "“"): -22, ("N", "”"): -22, ("„", "W"): -40, ("„", "V"): -40,
+KERN = {("L", "T"): -190, ("T", "A"): -115, ("A", "T"): -115, ("L", "A"): -35, ("A", "A"): 20, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("T", "period"): -110, ("N", "“"): -22, ("N", "”"): -22, ("„", "W"): -40, ("„", "V"): -40,
         ("W", "period"): -50, ("G", "A"): -10, ("T", "E"): -20, ("S", "T"): -12, ("T", "W"): -10}
-for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -205), ("TR", -25), ("RK", -10), ("PA FA", -145), ("TY YT", -50), ("RA", -35), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
+for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -230), ("TR", -25), ("RK", -10), ("PA FA", -145), ("TY YT", -50), ("RA", -35), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
                  ("YO YC YG OY", -26), ("VO VC VG OV", -20), ("KO KC KG", -16), ("LO LC LG", -16), ("DY DV DT DW OW WO", -14), ("XO OX XC", -14), ("RV RY RW", -10), ("RT", -10), ("TJ YJ VJ PJ FJ WJ", -50)):
     for q in paare.split(): KERN.setdefault((q[0], q[1]), v)
-for l, v in (("P", -70), ("F", -70), ("V", -55), ("Y", -60), ("1", -40)):
+for l, v in (("P", -70), ("F", -70), ("V", -55), ("Y", -60)):   # keine Ziffern: tabellarisch
     for r in ("period", "comma"): KERN[(l, r)] = v
 
-KERN_STUFE = {"585": {("T", "Y"): 0, ("Y", "T"): 0}}   # Abweichungen je Stufe (Endwert), nach Rainers Wahl
+KERN_STUFE = {"585": {("T", "Y"): 0, ("Y", "T"): 0, ("L", "Y"): -235, ("L", "V"): -235}}   # Abweichungen je Stufe (Endwert), nach Rainers Wahl
 
 def glyphname(c):
     from fontTools import agl
@@ -584,10 +584,14 @@ def bauen(stufe, ordner):
     fb.setupHorizontalMetrics(breiten); fb.setupHorizontalHeader(ascent=950, descent=-250)
     fam = f"Punze 2 {stufe}"
     fb.setupNameTable({"familyName": fam, "styleName": "Regular", "version": "Version 2.000 beta", "uniqueFontIdentifier": f"Punze2-{stufe}",
-                       "psName": f"Punze2-{stufe}", "copyright": "Copyright 2026 Rainer Bracharz", "licenseDescription": "SIL Open Font License 1.1"})
-    fb.setupOS2(sTypoAscender=950, sTypoDescender=-250, usWinAscent=950, usWinDescent=250, sCapHeight=CAP, sxHeight=CAP, fsSelection=0x40 | 0x80)
+                       "psName": f"Punze2-{stufe}", "fullName": f"Punze 2 {stufe}", "typographicFamily": "Punze 2", "typographicSubfamily": str(stufe), "copyright": "Copyright 2026 Rainer Bracharz", "licenseDescription": "SIL Open Font License 1.1"}, mac=False)
+    fb.setupOS2(sTypoAscender=950, sTypoDescender=-250, usWinAscent=950, usWinDescent=250, sCapHeight=CAP, sxHeight=CAP, fsSelection=0x40 | 0x80, ulCodePageRange1=1, version=4)
     fb.setupPost(); fb.setupHead(unitsPerEm=1000)
-    fb.updateHead(fontRevision=2.0)
+    from fontTools.ttLib import newTable
+    from fontTools.ttLib.tables import ttProgram
+    gasp = newTable("gasp"); gasp.gaspRange = {0xFFFF: 0x000F}; fb.font["gasp"] = gasp
+    prep = newTable("prep"); prep.program = ttProgram.Program(); prep.program.fromAssembly(["PUSHW[ ]", "511", "SCANCTRL[ ]", "PUSHB[ ]", "4", "SCANTYPE[ ]"]); fb.font["prep"] = prep
+    from fontTools.misc.timeTools import timestampNow; fb.updateHead(fontRevision=2.0, created=timestampNow(), modified=timestampNow())
     gl = {c: glyphname(c) for c in ZEICHEN}; gl.update({"period": "period", "comma": "comma"})
     fam_ = {}
     for c in ZEICHEN: fam_.setdefault(UMLAUT.get(c, c), []).append(glyphname(c))
