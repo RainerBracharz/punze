@@ -348,6 +348,9 @@ def g_S(z):
     bogenende(z, p, o * .90 + z.hx, True, True, (CAP * .62, 2000))
     bogenende(z, p, -rx * .92 - z.hx, False, False, (-2000, CAP * .38))
     v = vereinige(spur(p, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, CAP * .38, 4000, CAP * .62), pathops.PathOp.INTERSECTION))
+    h = z.f.haar / 2; s2 = z.f.stamm / 2
+    z.punze(-o + z.hx * .25 + s2, CAP * .56, o * .55, cy + ry - h)      # obere Punze, rechts offen
+    z.punze(-rx * .55, cy - ry + h, rx - z.hx * .25 - s2, CAP * .44)    # untere Punze, links offen
     return "r", "r"
 def _bauch(z, yo, yu, w, k=PUNZE):
     """Halbrunder Bauch rechts am Stamm zwischen den Mittellinien yo (oben) und yu (unten)."""
@@ -374,7 +377,8 @@ def g_J(z):
     x = 150; ya = 230
     p = Pfad(x, CAP + 60).l(x, ya).bogen(x - 125, -OV + z.hy, False, PUNZE).c((x - 205, -OV + z.hy), (x - 255, 30), (x - 290, 150))
     tropfenende(z, p, x - 250 - z.hx * .4, False, False, (-2000, CAP))
-    z.serife((x, CAP), (x, ya), oben=True); z.oben = CAP; return "o", "s"
+    z.serife((x, CAP), (x, ya), oben=True); z.oben = CAP
+    y0 = -OV + z.hy + z.f.haar / 2; z.punze(x - 260, y0, x - z.f.stamm / 2, 2 * ya - y0); return "o", "s"
 
 # ---------------------------------------------------------------- Satzzeichen, Umlaute
 def tupfer(z, x, y, g=1.0):
@@ -414,7 +418,7 @@ def z_0(z):
     rx = 232 - z.hx; z.oval(0, rx, z.ry(), k=PUNZE); return "z", "z"
 def z_1(z):
     z.stamm(0, kopf=""); z.oben = CAP
-    z.lang((-150, CAP - 150), (0, CAP), ueber=(0, 60)); return "z", "z"
+    z.lang((-185, CAP - 170), (0, CAP), ueber=(0, 60)); return "z", "z"
 def z_2(z):
     r = 190; ry = z.ry(); cy = CAP * .72; z.unten = 0
     p = Pfad(-r * 1.05, CAP * .66).c((-r * .92, CAP + OV - z.hy + 4), (-r * .3, CAP + OV - z.hy), (0, CAP + OV - z.hy))
@@ -422,7 +426,8 @@ def z_2(z):
     p.c((r - z.hx * .3, CAP * .50), (-r * .5, CAP * .30), (-r - 10, -20))
     tropfenende(z, p, -r * .92 - z.hx, False, True, (CAP * .55, 2000))
     v = vereinige(spur(p, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, 0, 4000, CAP * .55), pathops.PathOp.INTERSECTION))
-    z.arm(-r - 10, r + 30, z.hy, 1); return "z", "z"
+    z.arm(-r - 10, r + 30, z.hy, 1)
+    z.punze(-r * .6, CAP * .60, r - z.hx * .3 - z.f.stamm / 2, CAP + OV - z.hy - z.f.haar / 2); return "z", "z"
 def z_3(z):
     r = 186; ym = CAP * .54
     p = Pfad(-r * 1.05, CAP * .70).c((-r * .9, CAP + OV - z.hy + 4), (-r * .3, CAP + OV - z.hy), (0, CAP + OV - z.hy))
