@@ -156,6 +156,61 @@ def stempel(x0, y0, x1, y1, eckig="", n=None, k=240):
     if "l" in eckig: p = pathops.op(p, rechteck(x0, y0, cx, y1), pathops.PathOp.UNION, fix_winding=True, keep_starting_points=False)
     if "r" in eckig: p = pathops.op(p, rechteck(cx, y0, x1, y1), pathops.PathOp.UNION, fix_winding=True, keep_starting_points=False)
     return p
+def _pfad_stuecke(p):
+    for c in p.contours:
+        q = pathops.Path(); q.addPath(c); q.fillType = pathops.FillType.WINDING
+        q = pathops.op(q, q, pathops.PathOp.UNION, fix_winding=True, keep_starting_points=False)
+        if abs(q.area) > 1: yield q
+def _op(a, b, o): return pathops.op(a, b, o, fix_winding=True, keep_starting_points=False)
+def _offen(voll, x0, y0, x1, y1):
+    """Liegt in der Punzenflaeche noch Weissraum? Dann ist der Innenraum offen (n, u, C, S ...)."""
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    return abs(_op(rechteck(cx - 3, cy - 3, cx + 3, cy + 3), voll, pathops.PathOp.INTERSECTION).area) < 18
+def _offene_seiten(voll, x0, y0, x1, y1):
+    """Seiten der Punzenflaeche, an denen der Innenraum nach aussen offen ist: von dort aus trifft ein Strahl
+    nach aussen keine Tinte mehr (der mittlere und mindestens 3 von 9 Strahlen)."""
+    L = 900; seiten = ""
+    for k in "UOLR":
+        frei = 0; mitte = False
+        for t in [(i + 1) / 10 for i in range(9)]:
+            x = x0 + (x1 - x0) * t; y = y0 + (y1 - y0) * t
+            r = {"U": rechteck(x - 2, y0 - L, x + 2, y0), "O": rechteck(x - 2, y1, x + 2, y1 + L),
+                 "L": rechteck(x0 - L, y - 2, x0, y + 2), "R": rechteck(x1, y - 2, x1 + L, y + 2)}[k]
+            if abs(_op(r, voll, pathops.PathOp.INTERSECTION).area) < 1:
+                frei += 1; mitte = mitte or abs(t - .5) < .01
+        if frei >= 3 and mitte: seiten += k
+    return seiten
+def _offen_stempeln(voll, x0, y0, x1, y1, eckig, haar):
+    """Offener Innenraum (n, u, C, S ...): zuerst voll machen, dann ausschlagen wie bei geschlossenen Punzen.
+    Der Stempel laeuft an der offenen Seite gerade hinaus, die Oeffnung bleibt so, wie die Feder sie zieht.
+    Er wird nur so gross, dass er der Aussenkante nicht naeher als 0,9 Haarstrich kommt."""
+    R = rechteck(x0, y0, x1, y1)
+    weiss = sorted(_pfad_stuecke(_op(R, voll, pathops.PathOp.DIFFERENCE)), key=lambda q: -abs(q.area))
+    if not weiss: return voll
+    F = weiss[0]; offen = _offene_seiten(voll, x0, y0, x1, y1)
+    gefuellt = _op(voll, F, pathops.PathOp.UNION)
+    rand = pathops.Path(); rand.addPath(gefuellt); rand.stroke(haar * 1.8, pathops.LineCap.BUTT_CAP, pathops.LineJoin.MITER_JOIN, 4); rand.convertConicsToQuads()
+    rand = _op(rand, voll, pathops.PathOp.INTERSECTION)          # nur Tinte, bis 0,9 Haarstrich hinter der Aussenkante
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    def form(xl, yl, xr, yr, n):
+        st = stempel(xl, yl, xr, yr, eckig, n=n); mx, my = (xl + xr) / 2, (yl + yr) / 2
+        # zur offenen Seite hin schlaegt der Stempel nur Weissraum aus: dort bleibt die Form der Feder
+        for k, r in (("U", rechteck(-9000, -9000, 9000, cy)), ("O", rechteck(-9000, cy, 9000, 9000)),
+                     ("L", rechteck(-9000, -9000, cx, 9000)), ("R", rechteck(cx, -9000, 9000, 9000))):
+            if k in offen: st = _op(st, _op(_op(r, R, pathops.PathOp.INTERSECTION), voll, pathops.PathOp.DIFFERENCE), pathops.PathOp.UNION)
+        return st
+    for n in (STEMPEL, 2.8, 2.6, 2.4, 2.2, 2.0):
+        st = form(x0, y0, x1, y1, n)
+        if abs(_op(st, rand, pathops.PathOp.INTERSECTION).area) < 40.0: break
+    st = _op(st, rand, pathops.PathOp.DIFFERENCE)                 # wo es noch zu duenn wuerde, bleibt die Wand stehen
+    neu = _op(gefuellt, st, pathops.PathOp.DIFFERENCE)
+    # Fuellreste, die an Weissraum ausserhalb der Punzenflaeche grenzen, liegen in der Oeffnung: weg damit
+    aussen_weiss = _op(_op(rechteck(-9000, -9000, 9000, 9000), R, pathops.PathOp.DIFFERENCE), voll, pathops.PathOp.DIFFERENCE)
+    for rest in _pfad_stuecke(_op(F, st, pathops.PathOp.DIFFERENCE)):
+        ring = pathops.Path(); ring.addPath(rest); ring.stroke(8, pathops.LineCap.BUTT_CAP, pathops.LineJoin.MITER_JOIN, 4); ring.convertConicsToQuads()
+        if abs(_op(ring, aussen_weiss, pathops.PathOp.INTERSECTION).area) > 2:
+            neu = _op(neu, rest, pathops.PathOp.DIFFERENCE)
+    return neu
 def ausstempeln(roh, punzen, haar):
     """Rohling voll machen (alle Innenraeume schliessen) und jede Punze ausschlagen.
     Wo eine Punze der Aussenkontur naeher als ein Haarstrich kaeme, wird der Stempel etwas kleiner gemacht."""
@@ -167,6 +222,10 @@ def ausstempeln(roh, punzen, haar):
     band = pathops.Path(); band.addPath(voll); band.stroke(haar * 1.8, pathops.LineCap.BUTT_CAP, pathops.LineJoin.MITER_JOIN, 4); band.convertConicsToQuads()
     for (x0, y0, x1, y1, eckig) in punzen:
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        if _offen(voll, x0, y0, x1, y1):
+            try: voll = _offen_stempeln(voll, x0, y0, x1, y1, eckig, haar)
+            except pathops.PathOpsError: pass
+            continue
         # zuerst die Schultern runder machen (Exponent senken), erst dann den Stempel verkleinern: so bleiben die Flanken so duenn wie die Feder sie zieht
         versuche = [(1.0, n) for n in (STEMPEL, 2.8, 2.6, 2.4, 2.2, 2.0)] + [(f, 2.0) for f in (.99, .98, .97, .96, .95, .94, .92, .90)]
         for f, n in versuche:
