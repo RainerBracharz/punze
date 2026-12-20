@@ -1,4 +1,3 @@
-import math
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Punze 2: Buchstaben als Skelett, Umrisse aus der Spur einer Breitfeder (siehe feder.py).
@@ -15,6 +14,7 @@ Regeln, die für alle Zeichen gelten:
 Aufruf: python punze2.py [ausgabeordner]
 """
 import os, sys, math
+FEILE = bool(os.environ.get("PUNZE_FEILE"))
 HIER = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HIER)
 from feder import Feder, Spitzfeder, Pfad, spur, vereinige, rechteck, kurvenflaeche
 import pathops
@@ -834,6 +834,12 @@ def zeichen(c, stufe):
     elif STEMPEL and basis in BUCHSTABEN:
         try: roh = ecken_stempeln(roh, z.f.haar); z.teile = [roh]
         except pathops.PathOpsError: pass
+    if FEILE and basis in BUCHSTABEN:   # wie in der Werkstatt: erst die Gegenpunze schlagen, dann die Aussenform feilen und polieren
+        from feile import feilen_zug
+        try:
+            g = feilen_zug(roh); g = pathops.op(g, g, pathops.PathOp.UNION, fix_winding=True, keep_starting_points=False)
+            if abs(abs(g.area) - abs(roh.area)) < .03 * abs(roh.area): roh = g; z.teile = [roh]
+        except Exception: pass
     x0, y0, x1, y1 = roh.bounds
     if c in UMLAUT:   # zwei Punkte über der Mitte
         m = (x0 + x1) / 2 + UMLAUT_DX.get(basis, 0); ya = (XH + 135) if basis.islower() else CAP + 98
