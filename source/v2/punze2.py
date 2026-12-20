@@ -320,9 +320,9 @@ def g_Q(z):
     rx = 300 - z.hx; ry = z.ry(); z.oval(0, rx, ry)
     z.zug(Pfad(10, -OV + z.hy * .6).c((65, -32), (130, -54), (195, -66)))   # Schwanz flach aus dem Bogen: Haarstrich ohne Knoten
     z.unten = -1000; return "r", "r"
-def _bogen_offen_pfad(z, cx, rx, ry, oben_ende, unten_ende, k=PUNZE):
+def _bogen_offen_pfad(z, cx, rx, ry, oben_ende, unten_ende, k=PUNZE, cy=CAP / 2):
     """C-Form: von rechts oben über links nach rechts unten (nur die Mittellinie)."""
-    cy = CAP / 2; p = Pfad(cx + rx * oben_ende[0], cy + ry * oben_ende[1])
+    p = Pfad(cx + rx * oben_ende[0], cy + ry * oben_ende[1])
     p.c((cx + rx * .80, cy + ry * .96), (cx + rx * .46, cy + ry), (cx, cy + ry))
     p.bogen(cx - rx, cy, True, k).bogen(cx, cy - ry, False, k)
     p.c((cx + rx * .46, cy - ry), (cx + rx * .80, cy - ry * .96), (cx + rx * unten_ende[0], cy + ry * unten_ende[1]))
@@ -567,13 +567,102 @@ def k_g(z):
     b = 440 - z.hx; z.unten = DESC - 40; xm = b / 2
     z.stamm(b, XH * .10, XH, fuss="", kopf="r"); _schale(z, b, -b)
     z.zug(Pfad(b, XH * .2).l(b, DESC + 150).bogen(xm, DESC + z.hy, False, PUNZE).c((xm - 80, DESC + z.hy), (40, DESC + 30), (14, DESC + 110))); return "r", "s"
-KLEIN = {"a": k_a, "b": k_b, "g": k_g, "h": k_h, "i": k_i, "m": k_m, "n": k_n, "o": k_o, "r": k_r, "u": k_u}
+
+def _ry(z): return _oben(z) - XH / 2
+def k_c(z):
+    rx = 236 - z.hx; ry = _ry(z); cy = XH / 2
+    k = _bogen_offen_pfad(z, 0, rx, ry, (1.06, .58), (1.08, -.60), cy=cy); xT = rx * .93 + z.hx
+    bogenende(z, k, xT, True, True, (cy, 2000)); z.teile.append(pathops.op(vereinige(spur(k, z.f)), rechteck(-4000, -2000, xT + 30, cy), pathops.PathOp.INTERSECTION))
+    a = rx - z.f.stamm / 2; b = ry - z.f.haar / 2; z.punze(-a, cy - b, a, cy + b); return "r", "o"
+def k_e(z):
+    rx = 246 - z.hx; ry = _ry(z); cy = XH / 2; yb = XH * .52
+    z.gerade((-rx, yb), (rx, yb))
+    p = Pfad(rx, yb).bogen(0, cy + ry, False, PUNZE).bogen(-rx, cy, True, PUNZE).bogen(0, cy - ry, False, PUNZE).c((rx * .46, cy - ry), (rx * .80, cy - ry * .96), (rx * 1.06, cy - ry * .58))
+    z.zug(p); a = rx - z.f.stamm / 2
+    z.punze(-a, yb + z.f.haar / 2, a, cy + ry - z.f.haar / 2); return "r", "o"
+def k_d(z): b = 440 - z.hx; z.oben = ASC; z.stamm(b, 0, ASC, fuss="r", kopf="l"); _schale(z, b, -b); return "r", "s"
+def k_p(z): z.unten = DESC; z.stamm(0, DESC, XH, kopf="l"); _schale(z, 0, 440 - z.hx); return "s", "r"
+def k_q(z): b = 440 - z.hx; z.unten = DESC; z.stamm(b, DESC, XH, kopf="r"); _schale(z, b, -b); return "r", "s"
+def k_s(z):
+    rx = 158; cy = XH / 2; ry = _ry(z); o = rx * .94; k = PUNZE; H = XH
+    p = Pfad(o * 1.06, cy + ry * .55)
+    p.c((o * .86, cy + ry * .96), (o * .44, cy + ry), (0, cy + ry))
+    p.bogen(-o + z.hx * .25, H * .74, True, k)
+    p.c((-o + z.hx * .25, H * .60), (-o * .45, H * .55), (0, H * .5))
+    p.c((rx * .50, H * .45), (rx - z.hx * .25, H * .40), (rx - z.hx * .25, H * .25))
+    p.bogen(0, cy - ry, False, k)
+    p.c((-rx * .46, cy - ry), (-rx * .86, cy - ry * .96), (-rx * 1.08, cy - ry * .55))
+    bogenende(z, p, o * .90 + z.hx, True, True, (H * .62, 2000))
+    bogenende(z, p, -rx * .92 - z.hx, False, False, (-2000, H * .38))
+    v = vereinige(spur(p, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, H * .38, 4000, H * .62), pathops.PathOp.INTERSECTION))
+    h = z.f.haar / 2; s2 = z.f.stamm / 2
+    z.punze(-o + z.hx * .25 + s2, H * .56, o * .55, cy + ry - h); z.punze(-rx * .55, cy - ry + h, rx - z.hx * .25 - s2, H * .44); return "r", "r"
+def k_l(z): z.oben = ASC; z.stamm(0, 0, ASC, kopf="l"); return "s", "s"
+def k_f(z):
+    t = ASC + OV - z.hy; z.oben = ASC + OV
+    z.stamm(0, 0, ASC - 160, kopf="")
+    z.zug(Pfad(0, ASC - 170).bogen(120, t, False, PUNZE).c((170, t), (205, t - 8), (232, t - 34)))
+    z.gerade((-100, XH - z.hy), (140, XH - z.hy)); return "s", "k"
+def k_t(z):
+    u = _unten(z); z.oben = XH + 130
+    z.zug(Pfad(0, XH + 200).l(0, 140).bogen(115, u, False, PUNZE).c((160, u), (192, u + 10), (214, u + 40)), box=(-2000, -100, 4000, XH + 130))
+    z.gerade((-100, XH - z.hy), (150, XH - z.hy)); return "o", "o"
+def k_j(z):
+    z.unten = DESC - 20; z.oben = 2000; b = DESC + z.hy
+    z.zug(Pfad(0, XH - 1).l(0, DESC + 160).bogen(-105, b, False, PUNZE).c((-150, b), (-185, DESC + 30), (-205, DESC + 90)))
+    z.serife((0, XH), (0, 0), "l", oben=True, linie=XH); tupfer(z, -6, XH + 150, .9); return "o", "s"
+def k_k(z):
+    z.oben = ASC; z.stamm(0, 0, ASC, kopf="l"); z.unten = 0; xj = 0; yj = XH * .34; xt = 330
+    z.lang((xj, yj), (xt, XH), box=(z.hx * .3, 0, 4000, XH)); z.serife((xt, XH), (xj, yj), oben=True, linie=XH)
+    ym = yj + (XH - yj) * .32; xm = xj + (xt - xj) * .32
+    z.lang((xm, ym), (xt + 40, 0), ueber=(0, 80), box=(-2000, 0, 4000, XH)); z.serife((xt + 40, 0), (xm, ym), "r"); return "s", "d"
+def _v_klein(z, x0, x1, xm):
+    z.oben = XH; v = (xm, -OV)
+    l = Diag((x0, XH), v, z.f); r = Diag((x1, XH), v, z.f); scheitel(l, 1, r, 1, v); diagonalen_zeichnen(z, [l, r], box=(-2000, -OV, 4000, XH))
+    z.serife((x0, XH), tuple(l.e[1]), oben=True, linie=XH); z.serife((x1, XH), tuple(r.e[1]), oben=True, linie=XH)
+def k_v(z): _v_klein(z, 0, 420, 210); return "d", "d"
+def k_w(z):
+    z.oben = XH; t = (0, 156, 304, 452, 608); f = z.f; ym = XH * .90
+    d = [Diag((t[0], XH), (t[1], 0), f), Diag((t[1], 0), (t[2], ym), f), Diag((t[2], ym), (t[3], 0), f), Diag((t[3], 0), (t[4], XH), f)]
+    for _ in range(4):
+        for x in d: x.schnitte = []
+        scheitel(d[0], 1, d[1], 0, (t[1], -OV)); scheitel(d[1], 1, d[2], 0, (t[2], ym)); scheitel(d[2], 1, d[3], 0, (t[3], -OV))
+    diagonalen_zeichnen(z, d, box=(-2000, -OV, 4000, XH))
+    z.serife((t[0], XH), tuple(d[0].e[1]), oben=True, linie=XH); z.serife((t[4], XH), tuple(d[3].e[0]), oben=True, linie=XH); return "d", "d"
+def k_x(z):
+    w = 400; z.unten, z.oben = 0, XH; bx = (-2000, 0, 4000, XH)
+    z.lang((0, XH), (w, 0), box=bx); z.lang((w - 10, XH), (10, 0), box=bx)
+    z.serife((0, XH), (w, 0), oben=True, linie=XH); z.serife((w - 10, XH), (10, 0), oben=True, linie=XH)
+    z.serife((10, 0), (w - 10, XH)); z.serife((w, 0), (0, XH)); return "d", "d"
+def k_y(z):
+    w = 430; xm = 215; z.oben = XH; z.unten = DESC - 20; yf = DESC + 10
+    z.lang((0, XH), (xm, 0), box=(-2000, 0, 4000, XH))
+    xe = xm - (w - xm) * (0 - yf) / XH * 1.0
+    z.lang((w, XH), (xe, yf), box=(-2000, yf, 4000, XH))
+    z.serife((0, XH), (xm, 0), oben=True, linie=XH); z.serife((w, XH), (xe, yf), oben=True, linie=XH)
+    z.serife((xe, yf), (w, XH), linie=yf); return "d", "d"
+def k_z(z):
+    w = 370; z.unten, z.oben = 0, XH
+    z.arm(w - 36, 0, XH - z.hy, -1); z.arm(36, w + 14, z.hy, 1)
+    d = Diag((0, 0), (w, XH), z.f)
+    for _ in range(4): d.setze(0, "l", (0, 0)); d.setze(1, "r", (w, XH))
+    diagonalen_zeichnen(z, [d], box=(0, 0, w, XH)); return "o", "a"
+def k_sz(z):
+    """ß: Stamm, Schulter oben, Diagonale zur Mitte, Bauch unten (wie das Versal-ẞ, mit Oberlänge)."""
+    t = ASC + OV - z.hy; z.oben = ASC + OV
+    z.stamm(0, y1=ASC - 150, kopf="", fuss="l")
+    z.zug(Pfad(0, ASC - 150).c((0, ASC - 40), (50, t), (140, t)).l(330, t), box=(-4000, -4000, 360, 4000))
+    d = Diag((330, t), (170, XH * .66), z.f); diagonalen_zeichnen(z, [d], box=(-4000, XH * .64, 350, ASC + OV))
+    q = Pfad(170, XH * .66).c((310, XH * .66), (400 - z.hx * .3, XH * .54), (400 - z.hx * .3, XH * .34))
+    q.bogen(240, -OV + z.hy, False, PUNZE).c((195, -OV + z.hy), (160, -OV + z.hy + 4), (140, XH * .12))
+    z.zug(q); return "s", "r"
+KLEIN = {"c": k_c, "d": k_d, "e": k_e, "f": k_f, "j": k_j, "k": k_k, "l": k_l, "p": k_p, "q": k_q, "s": k_s, "t": k_t, "v": k_v, "w": k_w, "x": k_x, "y": k_y, "z": k_z, "ß": k_sz, "a": k_a, "b": k_b, "g": k_g, "h": k_h, "i": k_i, "m": k_m, "n": k_n, "o": k_o, "r": k_r, "u": k_u}
 ZIFFERN = {str(i): globals()["z_%d" % i] for i in range(10)}
 
 BUCHSTABEN = {c: globals()["g_" + c] for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"}; BUCHSTABEN["ẞ"] = g_sz; BUCHSTABEN.update(ZIFFERN)
 if os.environ.get("PUNZE_KLEIN"): BUCHSTABEN.update(KLEIN)
 SATZ = {"€": s_euro, "(": _klammer(1), ")": _klammer(-1), "/": s_slash, "–": s_endash, "„": s_quotedblbase, "“": s_quotedblleft, "”": s_quotedblright, ".": s_period, ",": s_comma, ":": s_colon, ";": s_semicolon, "-": s_hyphen, "!": s_exclam, "?": s_question, "'": s_quotesingle, '"': s_quotedbl}
-UMLAUT = {"Ä": "A", "Ö": "O", "Ü": "U"}
+UMLAUT = {"Ä": "A", "Ö": "O", "Ü": "U", "ä": "a", "ö": "o", "ü": "u"}
 UMLAUT_DX = {"A": 0}
 
 # ---------------------------------------------------------------- Zeichen bauen
@@ -587,7 +676,7 @@ def zeichen(c, stufe):
     if z.punzen and STEMPEL: roh = ausstempeln(roh, z.punzen, z.f.haar); z.teile = [roh]
     x0, y0, x1, y1 = roh.bounds
     if c in UMLAUT:   # zwei Punkte über der Mitte
-        m = (x0 + x1) / 2 + UMLAUT_DX.get(basis, 0); ya = CAP + 98
+        m = (x0 + x1) / 2 + UMLAUT_DX.get(basis, 0); ya = (XH + 135) if basis.islower() else CAP + 98
         for d in (-100, 100): tupfer(z, m + d, ya, .60 if WERKZEUG == "spitz" else .78)
         z.oben = 2000; roh = vereinige(z.teile)
     box = rechteck(-2000, z.unten, 4000, z.oben)
@@ -596,7 +685,7 @@ def zeichen(c, stufe):
         x0, _, x1, _ = p.bounds; m = (ZW - (x1 - x0)) / 2; return p, m, m
     e = (SPITZ if WERKZEUG == "spitz" else STUFE)[stufe]["eng"]; return p, SB[links] + e, SB[rechts] + e
 
-ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ) + (list(KLEIN) if os.environ.get("PUNZE_KLEIN") else [])
+ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ) + (list(KLEIN) + list("äöü") if os.environ.get("PUNZE_KLEIN") else [])
 
 KERN = {("L", "T"): -190, ("T", "A"): -115, ("A", "T"): -115, ("L", "A"): -35, ("A", "A"): 20, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("N", "“"): -22, ("N", "”"): -22, ("„", "W"): -40, ("„", "V"): -40,
         ("G", "A"): -10, ("T", "E"): -20, ("S", "T"): -12, ("T", "W"): -10}
