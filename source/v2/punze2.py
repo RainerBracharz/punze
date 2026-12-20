@@ -593,7 +593,7 @@ def _bogen_n(z, x0, x1):
     t = _oben(z); xm = (x0 + x1) / 2; ys = XH * .50
     z.zug(Pfad(x0, XH * .60).c((x0 + (xm - x0) * .30, t - 26), (x0 + (xm - x0) * .62, t), (xm, t)).bogen(x1, ys, True, PUNZE))
     z.stamm(x1, 0, ys + 2, fuss="lr", kopf="")
-    z.punze(x0 + z.f.stamm / 2, XH * .10, x1 - z.f.stamm / 2, t - z.f.haar / 2)
+    z.punze(x0 + z.f.stamm / 2, 0, x1 - z.f.stamm / 2, t - z.f.haar / 2)
 def k_n(z): z.stamm(0, 0, XH, kopf="l"); _bogen_n(z, 0, 380); return "s", "s"
 def k_h(z): z.oben = ASC; z.stamm(0, 0, ASC, kopf="l"); _bogen_n(z, 0, 380); return "s", "s"
 def k_m(z): z.stamm(0, 0, XH, kopf="l"); _bogen_n(z, 0, 330); _bogen_n(z, 330, 660); return "s", "s"
@@ -603,7 +603,7 @@ def k_u(z):
     z.stamm(0, XH * .50, XH, fuss="", kopf="l"); z.oben = XH
     z.zug(Pfad(0, XH * .50).bogen(xm, u, False, PUNZE).c((xm + (b - xm) * .38, u), (b - (b - xm) * .30, u + 26), (b, XH * .40)))
     z.stamm(b, 0, XH, fuss="r", kopf="l")
-    z.punze(z.f.stamm / 2, u + z.f.haar / 2, b - z.f.stamm / 2, XH * .90); return "s", "s"
+    z.punze(z.f.stamm / 2, u + z.f.haar / 2, b - z.f.stamm / 2, XH); return "s", "s"
 def k_o(z): rx = 250 - z.hx; z.oval(0, rx, _oben(z) - XH / 2, XH / 2); return "r", "r"
 def _schale(z, x0, w):
     """Runde Schale am Stamm x0 (w > 0 rechts, w < 0 links): Schulter wie n, unten zurück zum Stamm. Innen gestempelt, an der Stammseite eckig."""
