@@ -33,11 +33,13 @@ SPITZ = {   # Spitzfeder: Stamm, Haarstrich, Achse; Serifen und senkrechte Sporn
     "1000": dict(stamm=70, haar=22, kehle=24, eng=0, kern=1.0),
     "750":  dict(stamm=56, haar=20, kehle=20, eng=-4, kern=1.1),
     "585":  dict(stamm=42, haar=18, kehle=16, eng=-8, kern=1.2),
+    "Text": dict(stamm=96, haar=34, kehle=28, eng=10, kern=0.9),   # kräftiger Schnitt für Handy und mittlere Größen
 }
 STUFE = {
     "1000": dict(winkel=15, staerke=11, kehle=26, stamm=78, eng=0),
     "750":  dict(winkel=10, staerke=8,  kehle=22, stamm=74, eng=-4),
     "585":  dict(winkel=6,  staerke=7,  kehle=18, stamm=70, eng=-8),
+    "Text": dict(winkel=15, staerke=14, kehle=28, stamm=96, eng=10),
 }
 SB = dict(s=66, r=52, d=24, o=40, a=44, k=5)   # k: Innenseite der Klammern (statt Kerning, Ziffern sind tabellarisch)   # Vor- und Nachbreite nach Seitenform: Serife, rund, diagonal, offen, Arm
 
@@ -152,6 +154,7 @@ def stempel(x0, y0, x1, y1, eckig="", n=None, k=240):
     n = n or STEMPEL; cx, cy, a, b = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2
     p = superellipse(cx, cy, a, b, n, k)
     if "l" in eckig: p = pathops.op(p, rechteck(x0, y0, cx, y1), pathops.PathOp.UNION, fix_winding=True, keep_starting_points=False)
+    if "r" in eckig: p = pathops.op(p, rechteck(cx, y0, x1, y1), pathops.PathOp.UNION, fix_winding=True, keep_starting_points=False)
     return p
 def ausstempeln(roh, punzen, haar):
     """Rohling voll machen (alle Innenraeume schliessen) und jede Punze ausschlagen.
@@ -169,7 +172,8 @@ def ausstempeln(roh, punzen, haar):
         for f, n in versuche:
             a, b = (x1 - x0) / 2 * f, (y1 - y0) / 2 * f
             xl = x0 if "l" in eckig else cx - a   # gerade Stammseite bleibt am Stamm
-            st = stempel(xl, cy - b, cx + a, cy + b, eckig, n=n)
+            xr = x1 if "r" in eckig else cx + a
+            st = stempel(xl, cy - b, xr, cy + b, eckig, n=n)
             if abs(pathops.op(st, band, pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False).area) < 40.0: break
         voll = pathops.op(voll, st, pathops.PathOp.DIFFERENCE, fix_winding=True, keep_starting_points=False)
     return voll
@@ -520,9 +524,54 @@ def s_endash(z): z.gerade((0, CAP * .40), (420, CAP * .40), _strichfeder(z)); re
 def s_quotedblbase(z): _komma(z, 0, _hoehe_tupfer(z)); _komma(z, 130, _hoehe_tupfer(z)); z.unten = -1000; return "d", "d"
 def s_quotedblleft(z): _komma(z, 0, CAP - 30, True); _komma(z, 130, CAP - 30, True); z.unten = -1000; z.oben = 2000; return "d", "d"
 def s_quotedblright(z): _komma(z, 0, CAP + 10); _komma(z, 130, CAP + 10); z.unten = -1000; z.oben = 2000; return "o", "o"
+
+# ---------------------------------------------------------------- Kleinbuchstaben (Versuch): gleiche Feder, gleiche Punzen
+XH = 470; ASC = 750; DESC = -230
+def _oben(z): return XH + OV - z.hy
+def _unten(z): return -OV + z.hy
+def _bogen_n(z, x0, x1):
+    """Schulter von n, h, m: aus dem Stamm bei x0 hoch und rund nach x1, dort Stamm zur Linie. Innen gestempelt."""
+    t = _oben(z); xm = (x0 + x1) / 2; ys = XH * .50
+    z.zug(Pfad(x0, XH * .60).c((x0 + (xm - x0) * .30, t - 26), (x0 + (xm - x0) * .62, t), (xm, t)).bogen(x1, ys, True, PUNZE))
+    z.stamm(x1, 0, ys + 2, fuss="lr", kopf="")
+    z.punze(x0 + z.f.stamm / 2, XH * .10, x1 - z.f.stamm / 2, t - z.f.haar / 2)
+def k_n(z): z.stamm(0, 0, XH, kopf="l"); _bogen_n(z, 0, 380); return "s", "s"
+def k_h(z): z.oben = ASC; z.stamm(0, 0, ASC, kopf="l"); _bogen_n(z, 0, 380); return "s", "s"
+def k_m(z): z.stamm(0, 0, XH, kopf="l"); _bogen_n(z, 0, 330); _bogen_n(z, 330, 660); return "s", "s"
+def k_i(z): z.stamm(0, 0, XH, kopf="l"); tupfer(z, -6, XH + 150, .9); z.oben = 2000; return "s", "s"
+def k_u(z):
+    b = 380; u = _unten(z); xm = b / 2
+    z.stamm(0, XH * .50, XH, fuss="", kopf="l"); z.oben = XH
+    z.zug(Pfad(0, XH * .50).bogen(xm, u, False, PUNZE).c((xm + (b - xm) * .38, u), (b - (b - xm) * .30, u + 26), (b, XH * .40)))
+    z.stamm(b, 0, XH, fuss="r", kopf="l")
+    z.punze(z.f.stamm / 2, u + z.f.haar / 2, b - z.f.stamm / 2, XH * .90); return "s", "s"
+def k_o(z): rx = 262 - z.hx; z.oval(0, rx, _oben(z) - XH / 2, XH / 2); return "r", "r"
+def _schale(z, x0, w):
+    """Runde Schale am Stamm x0 (w > 0 rechts, w < 0 links): Schulter wie n, unten zurück zum Stamm. Innen gestempelt, an der Stammseite eckig."""
+    t = _oben(z); u = _unten(z); xm = x0 + w * .50; xa = x0 + w; ym = XH / 2; v = 1 if w > 0 else -1
+    z.zug(Pfad(x0, XH * .62).c((x0 + w * .15, t - 26), (x0 + w * .31, t), (xm, t)).bogen(xa, ym, True, PUNZE).bogen(xm, u, False, PUNZE)
+          .c((x0 + w * .31, u), (x0 + w * .15, u + 24), (x0, XH * .14)))
+    a, b = sorted((x0 + v * z.f.stamm / 2, xa - v * z.f.stamm / 2))
+    z.punze(a, u + z.f.haar / 2, b, t - z.f.haar / 2, eckig="l" if w > 0 else "r")
+def k_b(z): z.oben = ASC; z.stamm(0, 0, ASC, fuss="", kopf="l"); _schale(z, 0, 440 - z.hx); return "s", "r"
+def k_r(z):
+    t = _oben(z); z.stamm(0, 0, XH, kopf="l")
+    z.zug(Pfad(0, XH * .62).c((30, t - 30), (100, t), (170, t)).c((205, t), (232, t - 6), (250, t - 22))); return "s", "a"
+def k_a(z):
+    b = 380; t = _oben(z); u = _unten(z); yt = XH * .55; xl = 0; xm = (xl + b) / 2 - 20; yc = (yt + u) / 2
+    z.stamm(b, 0, XH * .70, fuss="r", kopf="")
+    z.zug(Pfad(30, XH * .76).c((70, t + 2), (b - 170, t), (b - 100, t)).c((b - 28, t), (b, XH * .86), (b, XH * .68)))
+    z.zug(Pfad(b, yt).l(xm, yt).bogen(xl, yc, True, PUNZE).bogen(xm + 10, u, False, PUNZE).c((xm + 110, u), (b - 20, u + 30), (b, XH * .22)))
+    z.punze(xl + z.f.stamm / 2, u + z.f.haar / 2, b - z.f.stamm / 2, yt - z.f.haar / 2, eckig="r"); return "o", "s"
+def k_g(z):
+    b = 440 - z.hx; z.unten = DESC - 40; xm = b / 2
+    z.stamm(b, XH * .10, XH, fuss="", kopf="r"); _schale(z, b, -b)
+    z.zug(Pfad(b, XH * .2).l(b, DESC + 150).bogen(xm, DESC + z.hy, False, PUNZE).c((xm - 80, DESC + z.hy), (40, DESC + 30), (14, DESC + 110))); return "r", "s"
+KLEIN = {"a": k_a, "b": k_b, "g": k_g, "h": k_h, "i": k_i, "m": k_m, "n": k_n, "o": k_o, "r": k_r, "u": k_u}
 ZIFFERN = {str(i): globals()["z_%d" % i] for i in range(10)}
 
 BUCHSTABEN = {c: globals()["g_" + c] for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"}; BUCHSTABEN["ẞ"] = g_sz; BUCHSTABEN.update(ZIFFERN)
+if os.environ.get("PUNZE_KLEIN"): BUCHSTABEN.update(KLEIN)
 SATZ = {"€": s_euro, "(": _klammer(1), ")": _klammer(-1), "/": s_slash, "–": s_endash, "„": s_quotedblbase, "“": s_quotedblleft, "”": s_quotedblright, ".": s_period, ",": s_comma, ":": s_colon, ";": s_semicolon, "-": s_hyphen, "!": s_exclam, "?": s_question, "'": s_quotesingle, '"': s_quotedbl}
 UMLAUT = {"Ä": "A", "Ö": "O", "Ü": "U"}
 UMLAUT_DX = {"A": 0}
@@ -547,7 +596,7 @@ def zeichen(c, stufe):
         x0, _, x1, _ = p.bounds; m = (ZW - (x1 - x0)) / 2; return p, m, m
     e = (SPITZ if WERKZEUG == "spitz" else STUFE)[stufe]["eng"]; return p, SB[links] + e, SB[rechts] + e
 
-ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ)
+ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ) + (list(KLEIN) if os.environ.get("PUNZE_KLEIN") else [])
 
 KERN = {("L", "T"): -190, ("T", "A"): -115, ("A", "T"): -115, ("L", "A"): -35, ("A", "A"): 20, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("N", "“"): -22, ("N", "”"): -22, ("„", "W"): -40, ("„", "V"): -40,
         ("G", "A"): -10, ("T", "E"): -20, ("S", "T"): -12, ("T", "W"): -10}
