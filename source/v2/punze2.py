@@ -1,3 +1,4 @@
+import math
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Punze 2: Buchstaben als Skelett, Umrisse aus der Spur einer Breitfeder (siehe feder.py).
@@ -211,6 +212,43 @@ def _offen_stempeln(voll, x0, y0, x1, y1, eckig, haar):
         if abs(_op(ring, aussen_weiss, pathops.PathOp.INTERSECTION).area) > 2:
             neu = _op(neu, rest, pathops.PathOp.DIFFERENCE)
     return neu
+def _dreieck_stempel(loch, haar):
+    """Dreieckige Punze (A, 4): gerade Flanken wie das Loch, aber gerundete Ecken, so wie ein geschliffener Stempel."""
+    from fontTools.pens.recordingPen import RecordingPen
+    from feder import _punkt
+    pts = []
+    for c in loch.contours:
+        r = RecordingPen(); c.draw(r); akt = None
+        for op, args in r.value:
+            if op in ("moveTo", "lineTo"): akt = args[0]; pts.append(akt)
+            elif op == "curveTo":
+                seg = (akt,) + tuple(args); pts += [_punkt(seg, i / 6) for i in range(1, 7)]; akt = args[-1]
+            elif op == "qCurveTo": pts += list(args); akt = args[-1]
+    pts = sorted(set((round(x, 1), round(y, 1)) for x, y in pts))
+    def kreuz(o, a, b): return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    h = []
+    for teil in (pts, pts[::-1]):
+        k = []
+        for p in teil:
+            while len(k) >= 2 and kreuz(k[-2], k[-1], p) <= 0: k.pop()
+            k.append(p)
+        h += k[:-1]
+    best = None
+    for i in range(len(h)):
+        for j in range(i + 1, len(h)):
+            for k in range(j + 1, len(h)):
+                f = abs(kreuz(h[i], h[j], h[k]))
+                if best is None or f > best[0]: best = (f, h[i], h[j], h[k])
+    _, A, B, C = best
+    la = math.dist(B, C); lb = math.dist(A, C); lc = math.dist(A, B); u = la + lb + lc
+    ix = (la * A[0] + lb * B[0] + lc * C[0]) / u; iy = (la * A[1] + lb * B[1] + lc * C[1]) / u
+    rho = best[0] / u                                      # Inkreisradius (Flaeche*2/Umfang)
+    rr = min(max(haar * 1.0, rho * .35), rho * .8)
+    f = (rho - rr) / rho
+    innen = [(ix + (p[0] - ix) * f, iy + (p[1] - iy) * f) for p in (A, B, C)]
+    kern = _poly_(innen)
+    rund = pathops.Path(); rund.addPath(kern); rund.stroke(2 * rr, pathops.LineCap.ROUND_CAP, pathops.LineJoin.ROUND_JOIN, 4); rund.convertConicsToQuads()
+    return _op(_op(kern, rund, pathops.PathOp.UNION), loch, pathops.PathOp.INTERSECTION)
 def ausstempeln(roh, punzen, haar):
     """Rohling voll machen (alle Innenraeume schliessen) und jede Punze ausschlagen.
     Wo eine Punze der Aussenkontur naeher als ein Haarstrich kaeme, wird der Stempel etwas kleiner gemacht."""
@@ -220,7 +258,11 @@ def ausstempeln(roh, punzen, haar):
         q = pathops.op(q, q, pathops.PathOp.UNION, fix_winding=True, keep_starting_points=False)
         voll = pathops.op(voll, q, pathops.PathOp.UNION, fix_winding=True, keep_starting_points=False)
     band = pathops.Path(); band.addPath(voll); band.stroke(haar * 1.8, pathops.LineCap.BUTT_CAP, pathops.LineJoin.MITER_JOIN, 4); band.convertConicsToQuads()
+    loecher = list(_pfad_stuecke(_op(voll, roh, pathops.PathOp.DIFFERENCE)))
     for (x0, y0, x1, y1, eckig) in punzen:
+        if eckig == "dreieck":
+            for loch in loecher: voll = _op(voll, _dreieck_stempel(loch, haar), pathops.PathOp.DIFFERENCE)
+            continue
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
         if _offen(voll, x0, y0, x1, y1):
             try: voll = _offen_stempeln(voll, x0, y0, x1, y1, eckig, haar)
@@ -334,7 +376,7 @@ def g_A(z):
     z.serife((0, 0), tuple(l.e[1])); z.serife((w, 0), tuple(r.e[1]))
     yq = CAP * .30; q = vereinige(spur(Pfad(l.kante("l")(yq), yq).l(r.kante("r")(yq), yq), z.f))
     for hp in (_halbebene(l.kante("l"), False), _halbebene(r.kante("r"), True)): q = pathops.op(q, hp, pathops.PathOp.INTERSECTION)
-    z.teile.append(q); return "d", "d"
+    z.teile.append(q); z.punze(0, 0, 0, 0, eckig="dreieck"); return "d", "d"
 def _v(z, x0, x1, xm, serifen=(True, True)):
     z.oben = CAP; v = (xm, -OV)
     l = Diag((x0, CAP), v, z.f); r = Diag((x1, CAP), v, z.f); scheitel(l, 1, r, 1, v); diagonalen_zeichnen(z, [l, r])
@@ -513,7 +555,7 @@ def z_4(z):
     d = Diag((xs, CAP), (-200, yq), z.f)
     for _ in range(4): d.setze(0, "r", (xs + z.hx, CAP))
     diagonalen_zeichnen(z, [d], box=(-260, yq - z.hy, xs + z.hx, CAP))
-    z.gerade((-200, yq), (xs + 120, yq)); return "z", "z"
+    z.gerade((-200, yq), (xs + 120, yq)); z.punze(0, 0, 0, 0, eckig="dreieck"); return "z", "z"
 def z_5(z):
     r = 188; xl = -r * .78; yk = CAP * .58
     z.arm(xl - z.hx, r * .92, CAP - z.hy, 1)
