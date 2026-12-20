@@ -33,7 +33,7 @@ SPITZ = {   # Spitzfeder: Stamm, Haarstrich, Achse; Serifen und senkrechte Sporn
     "1000": dict(stamm=70, haar=22, kehle=24, eng=0, kern=1.0),
     "750":  dict(stamm=56, haar=20, kehle=20, eng=-4, kern=1.1),
     "585":  dict(stamm=42, haar=18, kehle=16, eng=-8, kern=1.2),
-    "Text": dict(stamm=96, haar=34, kehle=28, eng=10, kern=0.9),   # kräftiger Schnitt für Handy und mittlere Größen
+    "Text": dict(stamm=96, haar=34, kehle=28, eng=2, kern=0.9),   # kräftiger Schnitt für Handy und mittlere Größen
 }
 STUFE = {
     "1000": dict(winkel=15, staerke=11, kehle=26, stamm=78, eng=0),
@@ -41,7 +41,7 @@ STUFE = {
     "585":  dict(winkel=6,  staerke=7,  kehle=18, stamm=70, eng=-8),
     "Text": dict(winkel=15, staerke=14, kehle=28, stamm=96, eng=10),
 }
-SB = dict(s=66, r=52, d=24, o=40, a=44, k=5)   # k: Innenseite der Klammern (statt Kerning, Ziffern sind tabellarisch)   # Vor- und Nachbreite nach Seitenform: Serife, rund, diagonal, offen, Arm
+SB = dict(s=56, r=44, d=20, o=34, a=38, k=5)   # k: Innenseite der Klammern (statt Kerning, Ziffern sind tabellarisch)   # Vor- und Nachbreite nach Seitenform: Serife, rund, diagonal, offen, Arm
 
 class Z:
     """Ein Zeichen im Bau."""
@@ -315,9 +315,9 @@ def g_Z(z):
     diagonalen_zeichnen(z, [d], box=(0, 0, w, CAP))
     return "o", "a"
 def g_O(z):
-    rx = 300 - z.hx; z.oval(0, rx, z.ry()); return "r", "r"
+    rx = 286 - z.hx; z.oval(0, rx, z.ry()); return "r", "r"
 def g_Q(z):
-    rx = 300 - z.hx; ry = z.ry(); z.oval(0, rx, ry)
+    rx = 286 - z.hx; ry = z.ry(); z.oval(0, rx, ry)
     z.zug(Pfad(10, -OV + z.hy * .6).c((65, -32), (130, -54), (195, -66)))   # Schwanz flach aus dem Bogen: Haarstrich ohne Knoten
     z.unten = -1000; return "r", "r"
 def _bogen_offen_pfad(z, cx, rx, ry, oben_ende, unten_ende, k=PUNZE, cy=CAP / 2):
@@ -329,13 +329,13 @@ def _bogen_offen_pfad(z, cx, rx, ry, oben_ende, unten_ende, k=PUNZE, cy=CAP / 2)
     return p
 
 def g_C(z):
-    rx = 290 - z.hx; ry = z.ry(); cy = CAP / 2
+    rx = 278 - z.hx; ry = z.ry(); cy = CAP / 2
     k = _bogen_offen_pfad(z, 0, rx, ry, (1.10, .62), (1.10, -.62)); xT = rx * .93 + z.hx
     v = bogenende(z, k, xT, True, True, (cy, 2000)); bogenende(z, k, xT + 8, True, False, (-2000, cy))
     a = rx - z.f.stamm / 2; b = ry - z.f.haar / 2; z.punze(-a, cy - b, a, cy + b)
     return "r", "o"
 def g_G(z):
-    rx = 300 - z.hx; ry = z.ry(); cy = CAP / 2
+    rx = 288 - z.hx; ry = z.ry(); cy = CAP / 2
     k = _bogen_offen_pfad(z, 0, rx, ry, (1.10, .62), (.97, -.55)); xT = rx * .93 + z.hx
     xs = rx * .97; bogenende(z, k, xT, True, True, (cy, 2000)); z.teile.append(pathops.op(vereinige(spur(k, z.f)), rechteck(-4000, -2000, xs + z.hx, cy), pathops.PathOp.INTERSECTION))
     z.stamm(xs, cy - ry * .62, CAP * .45, fuss="", kopf="l")
@@ -545,7 +545,7 @@ def k_u(z):
     z.zug(Pfad(0, XH * .50).bogen(xm, u, False, PUNZE).c((xm + (b - xm) * .38, u), (b - (b - xm) * .30, u + 26), (b, XH * .40)))
     z.stamm(b, 0, XH, fuss="r", kopf="l")
     z.punze(z.f.stamm / 2, u + z.f.haar / 2, b - z.f.stamm / 2, XH * .90); return "s", "s"
-def k_o(z): rx = 262 - z.hx; z.oval(0, rx, _oben(z) - XH / 2, XH / 2); return "r", "r"
+def k_o(z): rx = 250 - z.hx; z.oval(0, rx, _oben(z) - XH / 2, XH / 2); return "r", "r"
 def _schale(z, x0, w):
     """Runde Schale am Stamm x0 (w > 0 rechts, w < 0 links): Schulter wie n, unten zurück zum Stamm. Innen gestempelt, an der Stammseite eckig."""
     t = _oben(z); u = _unten(z); xm = x0 + w * .50; xa = x0 + w; ym = XH / 2; v = 1 if w > 0 else -1
@@ -553,7 +553,7 @@ def _schale(z, x0, w):
           .c((x0 + w * .31, u), (x0 + w * .15, u + 24), (x0, XH * .14)))
     a, b = sorted((x0 + v * z.f.stamm / 2, xa - v * z.f.stamm / 2))
     z.punze(a, u + z.f.haar / 2, b, t - z.f.haar / 2, eckig="l" if w > 0 else "r")
-def k_b(z): z.oben = ASC; z.stamm(0, 0, ASC, fuss="", kopf="l"); _schale(z, 0, 440 - z.hx); return "s", "r"
+def k_b(z): z.oben = ASC; z.stamm(0, 0, ASC, fuss="", kopf="l"); _schale(z, 0, 424 - z.hx); return "s", "r"
 def k_r(z):
     t = _oben(z); z.stamm(0, 0, XH, kopf="l")
     z.zug(Pfad(0, XH * .62).c((30, t - 30), (100, t), (170, t)).c((205, t), (232, t - 6), (250, t - 22))); return "s", "a"
@@ -564,25 +564,25 @@ def k_a(z):
     z.zug(Pfad(b, yt).l(xm, yt).bogen(xl, yc, True, PUNZE).bogen(xm + 10, u, False, PUNZE).c((xm + 110, u), (b - 20, u + 30), (b, XH * .22)))
     z.punze(xl + z.f.stamm / 2, u + z.f.haar / 2, b - z.f.stamm / 2, yt - z.f.haar / 2, eckig="r"); return "o", "s"
 def k_g(z):
-    b = 440 - z.hx; z.unten = DESC - 40; xm = b / 2
+    b = 424 - z.hx; z.unten = DESC - 40; xm = b / 2
     z.stamm(b, XH * .10, XH, fuss="", kopf="r"); _schale(z, b, -b)
     z.zug(Pfad(b, XH * .2).l(b, DESC + 150).bogen(xm, DESC + z.hy, False, PUNZE).c((xm - 80, DESC + z.hy), (40, DESC + 30), (14, DESC + 110))); return "r", "s"
 
 def _ry(z): return _oben(z) - XH / 2
 def k_c(z):
-    rx = 236 - z.hx; ry = _ry(z); cy = XH / 2
+    rx = 226 - z.hx; ry = _ry(z); cy = XH / 2
     k = _bogen_offen_pfad(z, 0, rx, ry, (1.06, .58), (1.08, -.60), cy=cy); xT = rx * .93 + z.hx
     bogenende(z, k, xT, True, True, (cy, 2000)); z.teile.append(pathops.op(vereinige(spur(k, z.f)), rechteck(-4000, -2000, xT + 30, cy), pathops.PathOp.INTERSECTION))
     a = rx - z.f.stamm / 2; b = ry - z.f.haar / 2; z.punze(-a, cy - b, a, cy + b); return "r", "o"
 def k_e(z):
-    rx = 246 - z.hx; ry = _ry(z); cy = XH / 2; yb = XH * .52
+    rx = 236 - z.hx; ry = _ry(z); cy = XH / 2; yb = XH * .52
     z.gerade((-rx, yb), (rx, yb))
     p = Pfad(rx, yb).bogen(0, cy + ry, False, PUNZE).bogen(-rx, cy, True, PUNZE).bogen(0, cy - ry, False, PUNZE).c((rx * .46, cy - ry), (rx * .80, cy - ry * .96), (rx * 1.06, cy - ry * .58))
     z.zug(p); a = rx - z.f.stamm / 2
     z.punze(-a, yb + z.f.haar / 2, a, cy + ry - z.f.haar / 2); return "r", "o"
-def k_d(z): b = 440 - z.hx; z.oben = ASC; z.stamm(b, 0, ASC, fuss="r", kopf="l"); _schale(z, b, -b); return "r", "s"
-def k_p(z): z.unten = DESC; z.stamm(0, DESC, XH, kopf="l"); _schale(z, 0, 440 - z.hx); return "s", "r"
-def k_q(z): b = 440 - z.hx; z.unten = DESC; z.stamm(b, DESC, XH, kopf="r"); _schale(z, b, -b); return "r", "s"
+def k_d(z): b = 424 - z.hx; z.oben = ASC; z.stamm(b, 0, ASC, fuss="r", kopf="l"); _schale(z, b, -b); return "r", "s"
+def k_p(z): z.unten = DESC; z.stamm(0, DESC, XH, kopf="l"); _schale(z, 0, 424 - z.hx); return "s", "r"
+def k_q(z): b = 424 - z.hx; z.unten = DESC; z.stamm(b, DESC, XH, kopf="r"); _schale(z, b, -b); return "r", "s"
 def k_s(z):
     rx = 158; cy = XH / 2; ry = _ry(z); o = rx * .94; k = PUNZE; H = XH
     p = Pfad(o * 1.06, cy + ry * .55)
@@ -681,21 +681,22 @@ def zeichen(c, stufe):
         z.oben = 2000; roh = vereinige(z.teile)
     box = rechteck(-2000, z.unten, 4000, z.oben)
     p = pathops.op(roh, box, pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False)
-    if links == "z":   # Ziffern: feste Dickte ZW, Zeichen mittig
-        x0, _, x1, _ = p.bounds; m = (ZW - (x1 - x0)) / 2; return p, m, m
+    if links == "z":   # Ziffern: eigene Breite (proportional), für Überschriften; gleichmäßiger Lichtraum
+        if c == "1": return p, 70, 70
+        return p, 36, 36
     e = (SPITZ if WERKZEUG == "spitz" else STUFE)[stufe]["eng"]; return p, SB[links] + e, SB[rechts] + e
 
 ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ) + (list(KLEIN) + list("äöü") if os.environ.get("PUNZE_KLEIN") else [])
 
 KERN = {("L", "T"): -190, ("T", "A"): -115, ("A", "T"): -115, ("L", "A"): -35, ("A", "A"): 20, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("N", "“"): -22, ("N", "”"): -22, ("„", "W"): -40, ("„", "V"): -40,
         ("G", "A"): -10, ("T", "E"): -20, ("S", "T"): -12, ("T", "W"): -10}
-for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -230), ("TR", -25), ("RK", -10), ("PA FA", -145), ("TY YT", -50), ("RA", -10), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
+for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -230), ("TR", -25), ("RK", -10), ("PA FA", -145), ("TY YT", -42), ("RA", -10), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
                  ("YO YC YG OY", -26), ("VO VC VG OV", -20), ("KO KC KG", -16), ("LO LC LG", -16), ("DY DV DT DW OW WO", -14), ("XO OX XC", -14), ("RV RY RW", -10), ("RT", -10), ("TJ YJ VJ PJ FJ WJ", -50), ("LB LD LE LF LH LI LK LL LM LN LP LR", -28)):
     for q in paare.split(): KERN.setdefault((q[0], q[1]), v)
 for l, v in (("P", -85), ("F", -90), ("V", -80), ("Y", -95), ("W", -60), ("T", -130)):   # keine Ziffern: tabellarisch
     for r in ("period", "comma"): KERN[(l, r)] = v
 
-KERN_STUFE = {"750": {("T", "Y"): -35, ("Y", "T"): -35}, "585": {("T", "Y"): 0, ("Y", "T"): 0, ("L", "Y"): -235, ("L", "V"): -235, ("L", "A"): -22}}   # Abweichungen je Stufe (Endwert), nach Rainers Wahl
+KERN_STUFE = {"750": {("T", "Y"): -35, ("Y", "T"): -35}, "585": {("T", "Y"): 0, ("Y", "T"): 0, ("R", "A"): 0, ("R", "Ä"): 0, ("L", "Y"): -235, ("L", "V"): -235, ("L", "A"): -22}}   # Abweichungen je Stufe (Endwert), nach Rainers Wahl
 
 def glyphname(c):
     from fontTools import agl
