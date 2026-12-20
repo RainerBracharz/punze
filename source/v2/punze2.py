@@ -33,7 +33,7 @@ TROPFEN = False   # Tropfenenden an J und Ziffern (Spitzfeder 2) verworfen: zwei
 SPITZ = {   # Spitzfeder: Stamm, Haarstrich, Achse; Serifen und senkrechte Sporne sind Haarstriche
     "1000": dict(stamm=70, haar=22, kehle=24, eng=0, kern=1.0),
     "750":  dict(stamm=56, haar=20, kehle=20, eng=-4, kern=1.1),
-    "585":  dict(stamm=42, haar=18, kehle=16, eng=-8, kern=1.2),
+    "585":  dict(stamm=42, haar=21, kehle=16, eng=-4, kern=1.2),   # Haarstrich und Luft etwas mehr, damit 585 auch kleiner trägt
     "Text": dict(stamm=96, haar=34, kehle=28, eng=2, kern=0.9),   # kräftiger Schnitt für Handy und mittlere Größen
 }
 STUFE = {
@@ -305,6 +305,7 @@ def ecken_stempeln(roh, haar):
         zu_viel = abs(t.area) - abs(erg.area)
         if -1 < zu_viel <= fa + 2: erg = t
     return erg
+ZWICKEL = float(os.environ.get("PUNZE_ZWICKEL", "0"))
 def ausstempeln(roh, punzen, haar):
     """Rohling voll machen (alle Innenraeume schliessen) und jede Punze ausschlagen.
     Wo eine Punze der Aussenkontur naeher als ein Haarstrich kaeme, wird der Stempel etwas kleiner gemacht."""
@@ -328,10 +329,13 @@ def ausstempeln(roh, punzen, haar):
         versuche = [(1.0, n) for n in (STEMPEL, 2.8, 2.6, 2.4, 2.2, 2.0)] + [(f, 2.0) for f in (.99, .98, .97, .96, .95, .94, .92, .90)]
         for f, n in versuche:
             a, b = (x1 - x0) / 2 * f, (y1 - y0) / 2 * f
-            xl = x0 if "l" in eckig else cx - a   # gerade Stammseite bleibt am Stamm
-            xr = x1 if "r" in eckig else cx + a
+            xl = x0 + haar * ZWICKEL if "l" in eckig else cx - a   # gerade Stammseite bleibt am Stamm; ein Rest Wand haelt die Schale am Stamm
+            xr = x1 - haar * ZWICKEL if "r" in eckig else cx + a
             st = stempel(xl, cy - b, xr, cy + b, eckig, n=n)
-            if abs(pathops.op(st, band, pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False).area) < 40.0: break
+            pruef = st
+            if eckig in ("l", "r"):   # an der geraden Stammseite trifft die Schale den Stamm: dieser Zwickel zaehlt nicht als zu duenne Wand
+                pruef = _op(st, rechteck(x0 + haar * 6, -4000, 4000, 4000) if eckig == "l" else rechteck(-4000, -4000, x1 - haar * 6, 4000), pathops.PathOp.INTERSECTION)
+            if abs(pathops.op(pruef, band, pathops.PathOp.INTERSECTION, fix_winding=True, keep_starting_points=False).area) < 40.0: break
         voll = pathops.op(voll, st, pathops.PathOp.DIFFERENCE, fix_winding=True, keep_starting_points=False)
     return voll
 
@@ -475,7 +479,7 @@ def g_O(z):
     rx = 286 - z.hx; z.oval(0, rx, z.ry()); return "r", "r"
 def g_Q(z):
     rx = 286 - z.hx; ry = z.ry(); z.oval(0, rx, ry)
-    z.zug(Pfad(10, -OV + z.hy * .6).c((65, -32), (130, -54), (195, -66)))   # Schwanz flach aus dem Bogen: Haarstrich ohne Knoten
+    z.zug(Pfad(rx * .10, -OV + z.hy * .6).c((rx * .35, -40), (rx * .60, -78), (rx * .82, -112)))   # Schwanz als ein Federzug schraeg nach rechts unten, kuerzer und steiler
     z.unten = -1000; return "r", "r"
 def _bogen_offen_pfad(z, cx, rx, ry, oben_ende, unten_ende, k=PUNZE, cy=CAP / 2):
     """C-Form: von rechts oben über links nach rechts unten (nur die Mittellinie)."""
@@ -537,7 +541,7 @@ def g_U(z):
 def g_J(z):
     x = 150; ya = 230
     p = Pfad(x, CAP + 60).l(x, ya).bogen(x - 125, -OV + z.hy, False, PUNZE).c((x - 205, -OV + z.hy), (x - 255, 30), (x - 290, 150))
-    tropfenende(z, p, x - 250 - z.hx * .4, False, False, (-2000, CAP))
+    bogenende(z, p, x - 250 - z.hx * .4, False, False, (-2000, CAP))   # Ende scharf wie C und G
     z.serife((x, CAP), (x, ya), oben=True); z.oben = CAP
     y0 = -OV + z.hy + z.f.haar / 2; z.punze(x - 260, y0, x - z.f.stamm / 2, 2 * ya - y0); return "o", "s"
 
@@ -709,7 +713,7 @@ def _schale(z, x0, w):
     z.zug(Pfad(x0, XH * .62).c((x0 + w * .15, t - 26), (x0 + w * .31, t), (xm, t)).bogen(xa, ym, True, PUNZE).bogen(xm, u, False, PUNZE)
           .c((x0 + w * .31, u), (x0 + w * .15, u + 24), (x0, XH * .14)))
     a, b = sorted((x0 + v * z.f.stamm / 2, xa - v * z.f.stamm / 2))
-    z.punze(a, u + z.f.haar / 2, b, t - z.f.haar / 2, eckig="l" if w > 0 else "r")
+    z.punze(a, u + z.f.haar / 2, b, t - z.f.haar / 2)
 def k_b(z): z.oben = ASC; z.stamm(0, 0, ASC, fuss="", kopf="l"); _schale(z, 0, 424 - z.hx); return "s", "r"
 def k_r(z):
     t = _oben(z); z.stamm(0, 0, XH, kopf="l")
@@ -854,15 +858,18 @@ def zeichen(c, stufe):
 
 ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ) + (list(KLEIN) + list("äöü") if os.environ.get("PUNZE_KLEIN") else [])
 
-KERN = {("L", "T"): -190, ("T", "A"): -115, ("A", "T"): -115, ("L", "A"): -35, ("A", "A"): 20, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("N", "“"): -22, ("N", "”"): -22, ("„", "W"): -40, ("„", "V"): -40,
+KERN = {("L", "T"): -210, ("T", "T"): -25, ("T", "A"): -115, ("A", "T"): -115, ("L", "A"): -35, ("A", "A"): 20, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("N", "“"): -22, ("N", "”"): -22, ("„", "W"): -40, ("„", "V"): -40,
         ("G", "A"): -10, ("T", "E"): -20, ("S", "T"): -12, ("T", "W"): -10}
-for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -230), ("TR", -25), ("RK", -10), ("PA FA", -145), ("TY YT", -42), ("RA", -10), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
+for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -230), ("TR", -25), ("RK", -10), ("PA FA", -160), ("TY YT", -42), ("RA", -10), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
                  ("YO YC YG OY", -26), ("VO VC VG OV", -20), ("KO KC KG", -16), ("LO LC LG", -16), ("DY DV DT DW OW WO", -14), ("XO OX XC", -14), ("RV RY RW", -10), ("RT", -10), ("TJ YJ VJ PJ FJ WJ", -50), ("LB LD LE LF LH LI LK LL LM LN LP LR", -28)):
     for q in paare.split(): KERN.setdefault((q[0], q[1]), v)
 for l, v in (("P", -85), ("F", -90), ("V", -80), ("Y", -95), ("W", -60), ("T", -130)):   # keine Ziffern: tabellarisch
     for r in ("period", "comma"): KERN[(l, r)] = v
 
-KERN_STUFE = {"750": {("T", "Y"): -35, ("Y", "T"): -35}, "585": {("T", "Y"): 0, ("Y", "T"): 0, ("R", "A"): 0, ("R", "Ä"): 0, ("L", "Y"): -235, ("L", "V"): -235, ("L", "A"): -22}}   # Abweichungen je Stufe (Endwert), nach Rainers Wahl
+# Versal vor Kleinbuchstabe: Ueberhang von T V W Y F P und L, gemessen am Weissraum gegen nn (Abstand bleibt mind. 40)
+for q, v in {"Fa": -56, "Fc": -44, "Fd": -44, "Fe": -44, "Fg": -44, "Fm": -49, "Fn": -49, "Fo": -45, "Fp": -50, "Fq": -44, "Fr": -49, "Fs": -43, "Fu": -51, "Fv": -52, "Fw": -51, "Fx": -52, "Fy": -51, "Fz": -60, "Lv": -60, "Lw": -57, "Ly": -59, "Pa": -44, "Pc": -37, "Pd": -37, "Pe": -37, "Pg": -37, "Pm": -38, "Pn": -38, "Po": -37, "Pp": -38, "Pq": -37, "Pr": -38, "Ps": -34, "Pu": -38, "Pv": -29, "Pw": -29, "Px": -29, "Py": -29, "Pz": -43, "Ta": -47, "Tc": -45, "Td": -45, "Te": -45, "Tg": -45, "Tm": -51, "Tn": -51, "To": -46, "Tp": -53, "Tq": -45, "Tr": -51, "Ts": -47, "Tu": -58, "Tv": -62, "Tw": -61, "Tx": -58, "Ty": -62, "Tz": -54, "Va": -53, "Vc": -45, "Vd": -46, "Ve": -46, "Vg": -46, "Vm": -53, "Vn": -53, "Vo": -46, "Vp": -53, "Vq": -46, "Vr": -53, "Vs": -48, "Vu": -53, "Vv": -55, "Vw": -53, "Vx": -57, "Vy": -54, "Vz": -56, "Wa": -45, "Wc": -36, "Wd": -37, "We": -37, "Wg": -37, "Wm": -42, "Wn": -42, "Wo": -37, "Wp": -43, "Wq": -37, "Wr": -42, "Ws": -39, "Wu": -44, "Wv": -50, "Ww": -48, "Wx": -51, "Wy": -49, "Wz": -51, "Ya": -52, "Yc": -51, "Yd": -52, "Ye": -52, "Yg": -52, "Ym": -57, "Yn": -57, "Yo": -52, "Yp": -58, "Yq": -52, "Yr": -57, "Ys": -49, "Yu": -60, "Yv": -59, "Yw": -58, "Yx": -56, "Yy": -59, "Yz": -55}.items(): KERN.setdefault((q[0], q[1]), v)
+
+KERN_STUFE = {"750": {("T", "Y"): -35, ("Y", "T"): -35}, "585": {("L", "T"): -190, ("T", "Y"): 0, ("Y", "T"): 0, ("R", "A"): 0, ("R", "Ä"): 0, ("L", "Y"): -235, ("L", "V"): -235, ("L", "A"): -22}}   # Abweichungen je Stufe (Endwert), nach Rainers Wahl
 
 def glyphname(c):
     from fontTools import agl
