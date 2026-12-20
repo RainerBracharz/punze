@@ -243,7 +243,7 @@ def _dreieck_stempel(loch, haar):
     la = math.dist(B, C); lb = math.dist(A, C); lc = math.dist(A, B); u = la + lb + lc
     ix = (la * A[0] + lb * B[0] + lc * C[0]) / u; iy = (la * A[1] + lb * B[1] + lc * C[1]) / u
     rho = best[0] / u                                      # Inkreisradius (Flaeche*2/Umfang)
-    rr = min(max(haar * 1.0, rho * .35), rho * .8)
+    rr = min(haar * .5, rho * .8)   # kleine Rundung, sonst bildet die Spitze in den feinen Staerken einen Knoten
     f = (rho - rr) / rho
     innen = [(ix + (p[0] - ix) * f, iy + (p[1] - iy) * f) for p in (A, B, C)]
     kern = _poly_(innen)
@@ -290,7 +290,7 @@ def ecken_stempeln(roh, haar):
     L = 3000
     innen = _op(_op(_schweif(voll, L, 0), _schweif(voll, -L, 0), pathops.PathOp.INTERSECTION),
                 _op(_schweif(voll, 0, L), _schweif(voll, 0, -L), pathops.PathOp.INTERSECTION), pathops.PathOp.UNION)
-    r = haar * 1.0
+    r = haar * .5
     dick = _op(voll, _ring(voll, r), pathops.PathOp.UNION)
     zu = _op(dick, _ring(dick, r), pathops.PathOp.DIFFERENCE)   # morphologisches Schliessen: Innenecken mit Radius r
     neu = _op(_op(zu, voll, pathops.PathOp.DIFFERENCE), innen, pathops.PathOp.INTERSECTION)
@@ -299,7 +299,7 @@ def ecken_stempeln(roh, haar):
     erg = roh
     for q in _pfad_stuecke(neu):
         fa = abs(q.area)
-        if fa < 30: continue
+        if fa < 30 or fa > 12 * r * r: continue   # eine Eckrundung ist klein; ein grosses Stueck waere ein Fehler (z. B. ein zugelaufener Bogen)
         try: t = _op(erg, q, pathops.PathOp.UNION)
         except pathops.PathOpsError: continue
         zu_viel = abs(t.area) - abs(erg.area)
@@ -510,8 +510,8 @@ def g_S(z):
     bogenende(z, p, -rx * .92 - z.hx, False, False, (-2000, CAP * .38))
     v = vereinige(spur(p, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, CAP * .38, 4000, CAP * .62), pathops.PathOp.INTERSECTION))
     h = z.f.haar / 2; s2 = z.f.stamm / 2
-    z.punze(-o + z.hx * .25 + s2, CAP * .56, o * .55, cy + ry - h)      # obere Punze, rechts offen
-    z.punze(-rx * .55, cy - ry + h, rx - z.hx * .25 - s2, CAP * .44)    # untere Punze, links offen
+    # z.punze(-o + z.hx * .25 + s2, CAP * .56, o * .55, cy + ry - h)      # obere Punze, rechts offen
+    # z.punze(-rx * .55, cy - ry + h, rx - z.hx * .25 - s2, CAP * .44)    # untere Punze, links offen
     return "r", "r"
 def _bauch(z, yo, yu, w, k=PUNZE):
     """Halbrunder Bauch rechts am Stamm zwischen den Mittellinien yo (oben) und yu (unten)."""
@@ -753,7 +753,7 @@ def k_s(z):
     bogenende(z, p, -rx * .92 - z.hx, False, False, (-2000, H * .38))
     v = vereinige(spur(p, z.f)); z.teile.append(pathops.op(v, rechteck(-4000, H * .38, 4000, H * .62), pathops.PathOp.INTERSECTION))
     h = z.f.haar / 2; s2 = z.f.stamm / 2
-    z.punze(-o + z.hx * .25 + s2, H * .56, o * .55, cy + ry - h); z.punze(-rx * .55, cy - ry + h, rx - z.hx * .25 - s2, H * .44); return "r", "r"
+    return "r", "r"   # S-Bogen: Innenraum ist offen und schmal, ein Stempel wuerde nur die Enden anschneiden
 def k_l(z): z.oben = ASC; z.stamm(0, 0, ASC, kopf="l"); return "s", "s"
 def k_f(z):
     t = ASC + OV - z.hy; z.oben = ASC + OV
