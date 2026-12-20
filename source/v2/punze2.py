@@ -479,7 +479,7 @@ def g_O(z):
     rx = 286 - z.hx; z.oval(0, rx, z.ry()); return "r", "r"
 def g_Q(z):
     rx = 286 - z.hx; ry = z.ry(); z.oval(0, rx, ry)
-    z.zug(Pfad(rx * .10, -OV + z.hy * .6).c((rx * .35, -40), (rx * .60, -78), (rx * .82, -112)))   # Schwanz als ein Federzug schraeg nach rechts unten, kuerzer und steiler
+    z.zug(Pfad(rx * .15, -OV + z.hy * .6).c((rx * .32, -28), (rx * .48, -52), (rx * .62, -76)))   # Schwanz als ein kurzer Federzug schraeg nach rechts unten
     z.unten = -1000; return "r", "r"
 def _bogen_offen_pfad(z, cx, rx, ry, oben_ende, unten_ende, k=PUNZE, cy=CAP / 2):
     """C-Form: von rechts oben über links nach rechts unten (nur die Mittellinie)."""
@@ -858,12 +858,12 @@ def zeichen(c, stufe):
 
 ZEICHEN = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ0123456789") + list(SATZ) + (list(KLEIN) + list("äöü") if os.environ.get("PUNZE_KLEIN") else [])
 
-KERN = {("L", "T"): -210, ("T", "T"): -25, ("T", "A"): -115, ("A", "T"): -115, ("L", "A"): -35, ("A", "A"): 20, ("Q", "U"): -20, ("N", "period"): -10, ("E", "period"): -15, ("N", "comma"): -10, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("N", "“"): -22, ("N", "”"): -22, ("„", "W"): -40, ("„", "V"): -40,
+KERN = {("L", "T"): -210, ("T", "T"): -25, ("T", "A"): -115, ("A", "T"): -115, ("L", "A"): -35, ("A", "A"): 20, ("Q", "U"): -20, ("A", "W"): -30, ("W", "A"): -30, ("L", "W"): -60, ("N", "“"): -22, ("N", "”"): -22, ("„", "W"): -40, ("„", "V"): -40,
         ("G", "A"): -10, ("T", "E"): -20, ("S", "T"): -12, ("T", "W"): -10}
 for paare, v in (("AV VA", -50), ("AY YA", -75), ("LV LY", -230), ("TR", -25), ("RK", -10), ("PA FA", -160), ("TY YT", -42), ("RA", -10), ("FU", -15), ("FO FC FG", -12), ("DA OA QA AO AQ AC AG", -14), ("TO TC TG OT", -20),
                  ("YO YC YG OY", -26), ("VO VC VG OV", -20), ("KO KC KG", -16), ("LO LC LG", -16), ("DY DV DT DW OW WO", -14), ("XO OX XC", -14), ("RV RY RW", -10), ("RT", -10), ("TJ YJ VJ PJ FJ WJ", -50), ("LB LD LE LF LH LI LK LL LM LN LP LR", -28)):
     for q in paare.split(): KERN.setdefault((q[0], q[1]), v)
-for l, v in (("P", -85), ("F", -90), ("V", -80), ("Y", -95), ("W", -60), ("T", -130)):   # keine Ziffern: tabellarisch
+for l, v in (("P", -55), ("F", -60), ("V", -50), ("Y", -60), ("W", -40), ("T", -80)):   # zurueckhaltend: im kleinen Satz klebten Punkt und Komma   # keine Ziffern: tabellarisch
     for r in ("period", "comma"): KERN[(l, r)] = v
 
 # Versal vor Kleinbuchstabe: Ueberhang von T V W Y F P und L, gemessen am Weissraum gegen nn (Abstand bleibt mind. 40)
@@ -912,6 +912,7 @@ def bauen(stufe, ordner):
     zeilen = []; kf = SPITZ[stufe].get("kern", 1.0) if WERKZEUG == "spitz" else 1.0
     for (l, r), v0 in KERN.items():
         v = KERN_STUFE.get(stufe, {}).get((l, r), v0 * kf) / kf if kf else v0
+        if r in ("period", "comma") and kf > 1: v = v / kf   # Satzzeichen in den feinen Stufen nicht staerker unterschneiden
         for a in fam_.get(l, [l] if l in ("period", "comma") else []):
             for b in fam_.get(r, [r] if r in ("period", "comma") else []): zeilen.append(f"pos {a} {b} {round(v * kf)};")
     addOpenTypeFeaturesFromString(fb.font, "feature kern {\n" + "\n".join(zeilen) + "\n} kern;\n")
