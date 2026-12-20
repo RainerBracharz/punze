@@ -199,53 +199,61 @@ def ecken_von(path):
 # Der Stempelschneider setzt die naechste Feile dort an, wo die letzte aufgehoert hat, und in derselben Richtung.
 # So entsteht eine Kette aus Bogen mit festen Feilenradien (und Geraden), ohne Knick zwischen den Zuegen.
 
-def _zug(pen, run, tol=1.2):
+FEHL = [0]
+FEILEN = tuple(round(16 * 1.15 ** i) for i in range(40))   # Satz halbrunder Feilen, 16 bis gut 3000 Einheiten
+
+def _richtungen(run):
+    n = len(run); t = []
+    for k in range(n):
+        a = run[max(0, k - 3)]; b = run[min(n - 1, k + 3)]
+        dx, dy = b[0] - a[0], b[1] - a[1]; l = math.hypot(dx, dy) or 1
+        t.append((dx / l, dy / l))
+    return t
+
+def _winkel_zw(a, b):
+    return abs(math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]))
+
+def _zug(pen, run, tol=0.35):
     n = len(run)
-    if n < 3 or _passt_gerade(run, tol=0.8):
+    if n < 3 or _passt_gerade(run, tol=0.6):
         pen.lineTo(run[-1]); return
-    P = run[0]; k0 = min(4, n - 1)
-    T = (run[k0][0] - P[0], run[k0][1] - P[1]); l = math.hypot(*T); T = (T[0] / l, T[1] / l)
-    i = 0
+    tan = _richtungen(run); grenze = math.radians(2)
+    P = run[0]; T = tan[0]; i = 0
     while i < n - 1:
-        best = None
-        # Flachfeile: gerade weiter
-        k = i + 1
-        while k < n and abs((run[k][0] - P[0]) * T[1] - (run[k][1] - P[1]) * T[0]) <= tol and ((run[k][0] - P[0]) * T[0] + (run[k][1] - P[1]) * T[1]) > 0: k += 1
-        best = (k - 1, None, None) if math.dist(P, run[k - 1]) >= 30 else (i, None, None)   # Flachfeile nur fuer echte Geraden
-        for R in RADIEN:
+        best = (i, None, None)
+        # Flachfeile
+        k = i + 1; ok = None
+        while k < n:
+            q = run[k]; v = (q[0] - P[0]) * T[0] + (q[1] - P[1]) * T[1]
+            if v <= 0 or abs((q[0] - P[0]) * T[1] - (q[1] - P[1]) * T[0]) > tol * .5: break
+            if _winkel_zw(T, tan[k]) <= grenze: ok = k
+            k += 1
+        if ok is not None and math.dist(P, run[ok]) >= 12: best = (ok, None, None)
+        # halbrunde Feilen
+        for R in FEILEN:
             for s in (1, -1):
-                C = (P[0] - s * T[1] * R, P[1] + s * T[0] * R)
-                k = i + 1; ok = None; a0 = math.atan2(P[1] - C[1], P[0] - C[0])
+                C = (P[0] - s * T[1] * R, P[1] + s * T[0] * R); a0 = math.atan2(P[1] - C[1], P[0] - C[0])
+                k = i + 1; ok = None
                 while k < n:
                     q = run[k]; d = math.dist(q, C)
                     if abs(d - R) > tol: break
-                    w = (math.atan2(q[1] - C[1], q[0] - C[0]) - a0) * s
-                    w = (w + math.pi) % (2 * math.pi) - math.pi
+                    w = ((math.atan2(q[1] - C[1], q[0] - C[0]) - a0) * s + math.pi) % (2 * math.pi) - math.pi
                     if w <= 0 or w > math.pi / 2: break
-                    # die Feile muss am Ende in Richtung des Strichs laufen, sonst knickt der naechste Zug
-                    if 0 < k < n - 1:
-                        tx, ty = run[k + 1][0] - run[k - 1][0], run[k + 1][1] - run[k - 1][1]
-                        rx, ry = (q[0] - C[0]) / d, (q[1] - C[1]) / d
-                        ax, ay = -ry * s, rx * s
-                        if abs(math.atan2(ax * ty - ay * tx, ax * tx + ay * ty)) > math.radians(4): k += 1; continue
-                        ok = k
+                    ax, ay = -(q[1] - C[1]) / d * s, (q[0] - C[0]) / d * s
+                    if _winkel_zw((ax, ay), tan[k]) <= grenze: ok = k
                     k += 1
-                kk = ok if ok is not None else k - 1
-                if k - 1 == n - 1: kk = n - 1
-                if kk > best[0] or (kk == best[0] and best[1] is not None and R > best[1]): best = (kk, R, (C, s))
+                if ok is not None and (ok > best[0] or (ok == best[0] and best[1] is not None and R > best[1])): best = (ok, R, (C, s))
         k, R, cs = best
-        if k <= i:   # keine Feile passt: kurzer Ansatz auf den Strich, Richtung neu aufnehmen
-            k = min(i + 2, n - 1); q = run[k]; pen.lineTo(q)
-            tx, ty = run[min(k + 1, n - 1)][0] - run[k - 1][0], run[min(k + 1, n - 1)][1] - run[k - 1][1]; l = math.hypot(tx, ty) or 1
-            T = (tx / l, ty / l); P = q; i = k; continue
+        if k <= i:   # keine Feile passt: weicher Uebergang in Strichrichtung zum naechsten Punkt
+            FEHL[0] += 1
+            k = min(i + 2, n - 1); q = run[k]; L = math.dist(P, q) / 3
+            pen.curveTo((P[0] + T[0] * L, P[1] + T[1] * L), (q[0] - tan[k][0] * L, q[1] - tan[k][1] * L), q)
+            P = q; T = tan[k]; i = k; continue
         q = run[k]
         if R is None:
             t = (q[0] - P[0]) * T[0] + (q[1] - P[1]) * T[1]
-            E = (P[0] + T[0] * t, P[1] + T[1] * t) if t > 0 else q
-            if k == n - 1: E = q
+            E = (P[0] + T[0] * t, P[1] + T[1] * t)
             pen.lineTo(E)
-            if E is q and math.dist(P, q) > 1e-6:
-                T = ((q[0] - P[0]) / math.dist(P, q), (q[1] - P[1]) / math.dist(P, q))
         else:
             C, s = cs; d = math.dist(q, C)
             E = (C[0] + (q[0] - C[0]) * R / d, C[1] + (q[1] - C[1]) * R / d)

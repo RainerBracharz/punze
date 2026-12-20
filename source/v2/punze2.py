@@ -14,7 +14,7 @@ Regeln, die für alle Zeichen gelten:
 Aufruf: python punze2.py [ausgabeordner]
 """
 import os, sys, math
-FEILE = bool(os.environ.get("PUNZE_FEILE"))
+FEILE = os.environ.get("PUNZE_FEILE", "1") != "0"   # Aussenform gefeilt (PUNZE_FEILE=0 zeigt die reine Federkontur)
 HIER = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HIER)
 from feder import Feder, Spitzfeder, Pfad, spur, vereinige, rechteck, kurvenflaeche
 import pathops
