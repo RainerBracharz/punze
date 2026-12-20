@@ -249,6 +249,62 @@ def _dreieck_stempel(loch, haar):
     kern = _poly_(innen)
     rund = pathops.Path(); rund.addPath(kern); rund.stroke(2 * rr, pathops.LineCap.ROUND_CAP, pathops.LineJoin.ROUND_JOIN, 4); rund.convertConicsToQuads()
     return _op(_op(kern, rund, pathops.PathOp.UNION), loch, pathops.PathOp.INTERSECTION)
+def _flach(p, n=6):
+    """Konturen als Punktlisten (Kurven in n Stuecken)."""
+    from fontTools.pens.recordingPen import RecordingPen
+    from feder import _punkt
+    res = []
+    for c in p.contours:
+        r = RecordingPen(); c.draw(r); akt = None; pts = []
+        for op, args in r.value:
+            if op in ("moveTo", "lineTo"): akt = args[0]; pts.append(akt)
+            elif op == "curveTo":
+                seg = (akt,) + tuple(args); pts += [_punkt(seg, i / n) for i in range(1, n + 1)]; akt = args[-1]
+            elif op == "qCurveTo": pts += list(args); akt = args[-1]
+        if len(pts) > 2: res.append(pts)
+    return res
+def _ccw(pts):
+    a = sum(pts[i][0] * pts[i - 1][1] - pts[i - 1][0] * pts[i][1] for i in range(len(pts)))
+    return pts if a < 0 else pts[::-1]
+def _schweif(voll, dx, dy):
+    """Alles, was von der Tinte aus in Richtung (dx, dy) liegt: Tinte, ins Unendliche verschoben."""
+    p = pathops.Path(); p.fillType = pathops.FillType.WINDING
+    def poly(pts):
+        pts = _ccw(pts); p.moveTo(*pts[0])
+        for q in pts[1:]: p.lineTo(*q)
+        p.close()
+    for pts in _flach(voll):
+        for i in range(len(pts)):
+            a, b = pts[i - 1], pts[i]
+            if abs(a[0] - b[0]) + abs(a[1] - b[1]) < .01: continue
+            poly([a, b, (b[0] + dx, b[1] + dy), (a[0] + dx, a[1] + dy)])
+    return _op(_op(p, p, pathops.PathOp.UNION), voll, pathops.PathOp.UNION)
+def _ring(p, r):
+    b = pathops.Path(); b.addPath(p); b.stroke(2 * r, pathops.LineCap.ROUND_CAP, pathops.LineJoin.ROUND_JOIN, 4); b.convertConicsToQuads(); return b
+def ecken_stempeln(roh, haar):
+    """Gegenpunze fuer Buchstaben aus geraden Strichen (H, E, V ...): wie beim Stempelschneiden wird jeder Innenraum
+    geschlagen, die Gegenpunze hat gerundete Ecken. Innenraum heisst: links und rechts Tinte, oder oben und unten Tinte.
+    Aussen (Feile) bleibt alles scharf."""
+    voll = pathops.Path()
+    for q in _pfad_stuecke(roh): voll = _op(voll, q, pathops.PathOp.UNION)
+    L = 3000
+    innen = _op(_op(_schweif(voll, L, 0), _schweif(voll, -L, 0), pathops.PathOp.INTERSECTION),
+                _op(_schweif(voll, 0, L), _schweif(voll, 0, -L), pathops.PathOp.INTERSECTION), pathops.PathOp.UNION)
+    r = haar * 1.0
+    dick = _op(voll, _ring(voll, r), pathops.PathOp.UNION)
+    zu = _op(dick, _ring(dick, r), pathops.PathOp.DIFFERENCE)   # morphologisches Schliessen: Innenecken mit Radius r
+    neu = _op(_op(zu, voll, pathops.PathOp.DIFFERENCE), innen, pathops.PathOp.INTERSECTION)
+    # (keine Kappung: der Radius ist klein genug, dass spitze Winkel glatt ausgerundet werden)
+    # Stueck fuer Stueck anfuegen und pruefen: ein Stueck, das die Flaeche nicht genau um sich selbst vergroessert, ist ein Rechenfehler und faellt weg
+    erg = roh
+    for q in _pfad_stuecke(neu):
+        fa = abs(q.area)
+        if fa < 30: continue
+        try: t = _op(erg, q, pathops.PathOp.UNION)
+        except pathops.PathOpsError: continue
+        zu_viel = abs(t.area) - abs(erg.area)
+        if -1 < zu_viel <= fa + 2: erg = t
+    return erg
 def ausstempeln(roh, punzen, haar):
     """Rohling voll machen (alle Innenraeume schliessen) und jede Punze ausschlagen.
     Wo eine Punze der Aussenkontur naeher als ein Haarstrich kaeme, wird der Stempel etwas kleiner gemacht."""
@@ -471,7 +527,7 @@ def g_B(z):
 def g_P(z):
     z.stamm(0, kopf="l"); _bauch(z, CAP - z.hy, CAP * .45, 420 - z.hx); return "s", "r"
 def g_R(z):
-    z.stamm(0, kopf="l"); yu = CAP * .47; _bauch(z, CAP - z.hy, yu, 404 - z.hx); z.unten = 0
+    z.stamm(0, kopf="l"); yu = CAP * .45; _bauch(z, CAP - z.hy, yu, 420 - z.hx); z.unten = 0   # dieselbe Gegenpunze wie P
     xa = 200; z.lang((xa, yu), (470, 0), ueber=(0, 80), box=(-2000, 0, 4000, CAP)); z.serife((470, 0), (xa, yu), "r"); return "s", "d"
 def g_U(z):
     b = 452; ry = 250; ya = ry + z.hy - OV
@@ -775,6 +831,9 @@ def zeichen(c, stufe):
     links, rechts = fn(z)
     roh = vereinige(z.teile)
     if z.punzen and STEMPEL: roh = ausstempeln(roh, z.punzen, z.f.haar); z.teile = [roh]
+    elif STEMPEL and basis in BUCHSTABEN:
+        try: roh = ecken_stempeln(roh, z.f.haar); z.teile = [roh]
+        except pathops.PathOpsError: pass
     x0, y0, x1, y1 = roh.bounds
     if c in UMLAUT:   # zwei Punkte über der Mitte
         m = (x0 + x1) / 2 + UMLAUT_DX.get(basis, 0); ya = (XH + 135) if basis.islower() else CAP + 98
