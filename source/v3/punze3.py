@@ -14,16 +14,16 @@ from fontTools import agl
 import zeichen as Z
 
 UPM = 2000; F = UPM / 1000
-STUFE = {   # Stamm, Haarstrich, Luft (Zuschlag je Seite), kleinster Abstand zweier Zeichen
-    "1000": dict(s=70, h=26, luft=0, min=26),
-    "750":  dict(s=56, h=23, luft=0, min=26),
-    "585":  dict(s=43, h=20, luft=0, min=28),
-    "Text": dict(s=90, h=38, luft=9, min=32),
+STUFE = {   # Stamm, Haarstrich, Luft (Zuschlag je Seite), kleinster Abstand zweier Zeichen (min Versalien, eng Kleinbuchstaben)
+    "1000": dict(s=70, h=26, luft=0, min=26, eng=36),
+    "750":  dict(s=56, h=23, luft=0, min=26, eng=36),
+    "585":  dict(s=43, h=20, luft=0, min=28, eng=38),
+    "Text": dict(s=90, h=38, luft=9, min=32, eng=42),
 }
 # Seitenformen: Serife, rund, diagonal, Arm, offen, Fahne (F f r), P, G, Punkt, Klammer innen, j
-SB = dict(s=40, r=40, d=12, a=30, o=30, f=16, p=34, g=34, k=14, j=20)
+SB = dict(s=40, r=40, d=12, a=30, o=30, f=16, p=34, g=39, k=14, j=20)
 SATZ_SB = 40
-STAMM_G = 11   # gerade Versalstämme stehen zusätzlich offener (HH, IE, EN)
+STAMM_G = 14   # gerade Versalstämme stehen zusätzlich offener (HH, IE, EN)
 VERSAL = 7   # Versalien und Ziffern stehen meist in Versalzeilen: etwas mehr Luft je Seite
 # Rainers Auge geht vor: Zuschlag auf den gemessenen Wert (Einheiten je 1000)
 AUGE = {("L", "A"): 10, ("A", "A"): 6}
@@ -86,9 +86,11 @@ def kernen(prof, breite, st):
             l, mn = licht(a, b, 0); k = (ziel[q] - l) * (.86 if "s" not in (ga, gb) else .55)
             if "s" in (ga, gb) and (a in "-–—·+=×/&§%€" or b in "-–—·+=×/&§%€"): k *= .7
             k = max(min(k, 12 if "s" in (ga, gb) else 22), -150)
-            enge = st["min"] + (VERSAL if q == "g" else 0)
+            enge = st["min"] + VERSAL if q == "g" else st["eng"]
+            if a in "(„‘“" or b in ")’”": enge += 12
+            if a == "t" and gb == "k" or a == "1" and b in ".,": enge += 10
             if a in "EZC" and b in GERADE: enge += 54     # Arm vor Stamm: gleicher Takt wie Stamm vor Stamm
-            if mn + k < enge: k = min(max(k, enge - mn), 60)
+            if mn + k < enge: k = min(max(k, enge - mn), 150 if b == "j" else 60)
             k += AUGE.get((a, b), 0)
             if abs(k) >= 5: out[(a, b)] = k
     return out
@@ -103,6 +105,7 @@ def bauen(stufe, ordner):
     for c in zs:
         p, l, r = Z.zeichnen(c, m); basis = Z.AKZENT.get(c, (c, 0))[0]
         x0, _, x1, _ = (Z.zeichnen("O" if c == "Q" else basis, m)[0] if (c in Z.AKZENT or c == "Q") and basis != "i" else p).bounds
+        if c == "j": x0 = -m.s / 2 - m.l - 36   # Haken darf unter den Nachbarn reichen, sonst klafft der Wortabstand
         if c in "íìî": x0, x1 = -m.s / 2 - m.l, m.s / 2 + m.l
         sb = lambda f: (SATZ_SB if c in Z.SATZ and f == "p" else SB[f]) * (.92 if basis in Z.KLEIN else 1) + (VERSAL if basis in Z.GROSS or basis in Z.ZIFFERN else 0) + (STAMM_G if f == "s" and basis in Z.GROSS else 0) + st["luft"]
         a, b = sb(l), sb(r); w = x1 - x0 + a + b; gn = name(c); namen.append(gn); cmap[ord(c)] = gn
@@ -115,8 +118,8 @@ def bauen(stufe, ordner):
     fam = f"Punze 3 {stufe}"
     fb.setupNameTable({"familyName": fam, "styleName": "Regular", "version": "Version 3.000", "uniqueFontIdentifier": f"Punze3-{stufe}", "psName": f"Punze3-{stufe}", "fullName": fam, "typographicFamily": "Punze 3", "typographicSubfamily": stufe,
                        "copyright": "Copyright 2026 Rainer Bracharz", "licenseDescription": "SIL Open Font License 1.1", "licenseInfoURL": "https://openfontlicense.org"}, mac=False)
-    fb.setupOS2(sTypoAscender=round(950 * F), sTypoDescender=round(-250 * F), usWinAscent=round(980 * F), usWinDescent=round(260 * F), sCapHeight=round(Z.CAP * F), sxHeight=round(Z.XH * F), fsSelection=0x40 | 0x80, ulCodePageRange1=1, version=4, xAvgCharWidth=0)
-    fb.setupPost(underlinePosition=-200, underlineThickness=60); fb.setupHead(unitsPerEm=UPM, lowestRecPPEM=9)
+    fb.setupOS2(sTypoAscender=round(950 * F), sTypoDescender=round(-250 * F), usWinAscent=round(980 * F), usWinDescent=round(260 * F), sCapHeight=round(Z.CAP * F), sxHeight=round(Z.XH * F), fsSelection=0x40 | 0x80, ulCodePageRange1=1, version=4)
+    fb.font["OS/2"].recalcAvgCharWidth(fb.font); fb.setupPost(underlinePosition=-200, underlineThickness=60); fb.setupHead(unitsPerEm=UPM, lowestRecPPEM=9)
     from fontTools.ttLib import newTable
     from fontTools.ttLib.tables import ttProgram
     ga = newTable("gasp"); ga.gaspRange = {0xFFFF: 0x000F}; fb.font["gasp"] = ga

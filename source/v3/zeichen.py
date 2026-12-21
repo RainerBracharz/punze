@@ -4,6 +4,8 @@ from werkzeug import *
 
 CAP, XH, ASC, DESC, OV = 700, 480, 750, -220, 12
 
+IQ, IF = 1.35, .48   # Innenkante der S-Form: Zug der Schräge, Zug der Flanke
+S_IQ, S_IF = 1.2, .55   # dasselbe für das kleine s
 class Masse:
     def __init__(self, s, h, sb=0, luft=1.0):
         self.s, self.h = s, h                     # Stamm, Haarstrich
@@ -22,10 +24,10 @@ def serife(m, xl, xr, y, d=1, sl=0, sr=0, L=None, R=None, B=None):
     """Serife am Strichende mit den Kanten xl, xr auf der Linie y. d=1 Fuß, -1 Kopf. sl, sr: Neigung dx/dy der Kanten."""
     L = m.L if L is None else L; R = m.L if R is None else R; B = B or m.B; t = m.t
     k = K(xl - L, y).l(xr + R, y)
-    if R: k.l(xr + R, y + d * t).c(xr + R * .45 + sr * d * t, y + d * t * 1.15, xr + sr * d * B * .45, y + d * B * .42, xr + sr * d * B, y + d * B)
+    if R: k.l(xr + R, y + d * t).c(xr + R * .45 + sr * d * t, y + d * t * 1.15, xr + sr * d * B * .42, y + d * B * .42, xr + sr * d * B, y + d * B)
     else: k.l(xr + sr * d * B, y + d * B)
     k.l(xl + sl * d * B, y + d * B)
-    if L: k.c(xl + sl * d * B * .45, y + d * B * .42, xl - L * .45 + sl * d * t, y + d * t * 1.15, xl - L, y + d * t)
+    if L: k.c(xl + sl * d * B * .42, y + d * B * .42, xl - L * .45 + sl * d * t, y + d * t * 1.15, xl - L, y + d * t)
     return k.zu()
 def stamm(m, x, y0=0, y1=CAP, fuss="lr", kopf="lr", w=None, L=None, B=None):
     w = w or m.s; a, b = x - w / 2, x + w / 2; L = L or m.L; t = [kasten(a, y0, b, y1)]
@@ -76,7 +78,7 @@ def cform(m, L, R, yu, yo, xt, xb, eo, eu, s=None, V=None, cx=None, oben=True, u
     k.c(xb - t - ru * .10, yu + eu * .5 + V * .55, cx + ru * .56, yu + h, ci, yu + h).q(L + s, cy, True, STEMPEL).q(ci, yo - h, False, STEMPEL)
     k.c(cx + ro * .56, yo - h, xt - t - ro * .10, yo - eo * .5 - V * .55, xt - t, yo - eo - V).l(xt, yo - eo - V)
     return k.zu()
-def sform(m, L1, R1, L2, R2, yu, yo, y1, y2, eo, eu, V, s=None, dicke=.92):
+def sform(m, L1, R1, L2, R2, yu, yo, y1, y2, eo, eu, V, s=None, dicke=.92, iq=IQ, if_=IF):
     """S-Form: oberer Bogen L1..R1, unterer L2..R2; y1, y2 Höhe der Flanken."""
     s = s or m.s; h, t = m.h, m.t; c1 = (L1 + R1) / 2 + 4; c2 = (L2 + R2) / 2 - 4
     ym = (y1 + y2) / 2; xm = (L1 + R2) / 2; w = s * dicke / 2
@@ -84,10 +86,10 @@ def sform(m, L1, R1, L2, R2, yu, yo, y1, y2, eo, eu, V, s=None, dicke=.92):
     A = (xm + dy * w, ym - dx * w); B = (xm - dy * w, ym + dx * w); q = (R2 - L1) * .23
     ro = R1 - c1; ru = c2 - L2; k = K(R1, yo - eo)
     k.c(R1 - ro * .22, yo - eo * .38, c1 + ro * .42, yo, c1, yo).q(L1, y1, True)
-    k.c(L1, y1 - (y1 - A[1]) * .50, A[0] - dx * q, A[1] - dy * q, *A).c(A[0] + dx * q * .95, A[1] + dy * q * .95, R2 - s, y2 + (A[1] - y2) * .62, R2 - s, y2)
+    k.c(L1, y1 - (y1 - A[1]) * .50, A[0] - dx * q, A[1] - dy * q, *A).c(A[0] + dx * q * iq, A[1] + dy * q * iq, R2 - s, y2 + (A[1] - y2) * if_, R2 - s, y2)
     k.q(c2, yu + h, False, .66).c(c2 - ru * .56, yu + h, L2 + t + ru * .10, yu + eu * .5 + V * .55, L2 + t, yu + eu + V).l(L2, yu + eu + V, L2, yu + eu)
     k.c(L2 + ru * .22, yu + eu * .38, c2 - ru * .42, yu, c2, yu).q(R2, y2, True)
-    k.c(R2, y2 + (B[1] - y2) * .50, B[0] + dx * q, B[1] + dy * q, *B).c(B[0] - dx * q * .95, B[1] - dy * q * .95, L1 + s, y1 - (y1 - B[1]) * .62, L1 + s, y1)
+    k.c(R2, y2 + (B[1] - y2) * .50, B[0] + dx * q, B[1] + dy * q, *B).c(B[0] - dx * q * iq, B[1] - dy * q * iq, L1 + s, y1 - (y1 - B[1]) * if_, L1 + s, y1)
     k.q(c1, yo - h, False, .66).c(c1 + ro * .56, yo - h, R1 - t - ro * .10, yo - eo * .5 - V * .55, R1 - t, yo - eo - V).l(R1, yo - eo - V)
     return k.zu()
 
@@ -136,11 +138,11 @@ def g_Y(m):
     return plus(schnitt(p, kasten(-900, ym - 60, 2000, CAP)), schnitt(p, kasten(xm - m.s / 2, 0, xm + m.s / 2, CAP)), stamm(m, xm, 0, ym - 8, kopf="")), "d", "d"
 def _ka(m, H, A, w, wf, yj, L, B):
     st = stamm(m, 0, 0, A, L=L, B=B, kopf="lr" if A == CAP else "l"); r = m.s / 2
-    n = (w - 10 - r) / (H - yj); o, bo = schraeg(w, H, r - 6 - 6 * n, yj - 6, m.n)
-    # Bein setzt am Arm an und fällt nach rechts
-    ya = yj + (H - yj) * .27; o = plus(o, eck((r - 6, yj), (r + 4 * n, yj + 4), (r + bo, yj + 6), (r - 6, yj - bo / n * .8))); xa = r + n * (ya - yj) ; nb = -(wf - xa) / ya
+    n = (w + 6 - r) / (H - yj); bo = hw(m.n, w + 6 - r, H - yj); yt = yj - (bo + 8) / n   # der Arm läuft in einem Stück bis in den Stamm
+    o = schnitt(schraeg(w, H, w - n * (H - yt), yt, m.n)[0], kasten(0, -99, 3000, H))
+    ya = yj + (H - yj) * .27; xa = r + n * (ya - yj); nb = -(wf - xa) / ya
     bein, bb = schraeg(xa + nb * 200, ya + 200, wf, 0, m.d); unter = eck((r - 400 * n + bo, yj - 400), (r + n * (H - yj) + bo * .6, H), (3000, H), (3000, yj - 400))
-    return plus(st, o, schnitt(bein, unter), serife(m, w, w + bo, H, -1, n, n, L=L, R=L, B=B), serife(m, wf, wf + bb, 0, 1, nb, nb, L=0, R=L, B=B))
+    return plus(st, o, schnitt(bein, unter), serife(m, w, w + bo, H, -1, n, n, L=L * 1.4, R=L, B=B), serife(m, wf, wf + bb, 0, 1, nb, nb, L=0, R=L, B=B))
 def g_K(m): return _ka(m, CAP, CAP, 388, 404, CAP * .36, m.L, m.B), "s", "d"
 def g_Z(m):
     w = 450; b = hw(m.d, w - 60, CAP); d = eck((0, 0), (b, 0), (w, CAP), (w - b, CAP))
@@ -150,7 +152,7 @@ def g_O(m): return _o(m), "r", "r"
 def g_Q(m):
     """Schweif als ein Abstrich außen am Rohling, die Punze bleibt frei. Er läuft flach in eine Spitze aus."""
     s = m.s; y = U + m.h * .5; q = (s - 70) * .8
-    return plus(_o(m), K(286 - q / 2, y).c(344 - q / 2, -26, 388 - q / 2, -78, 442, -118).c(492, -154, 548, -166, 616, -156).l(616, -156 + m.t * 1.2).c(566, -146, 528 + q / 2, -120, 486 + q / 2, -80).c(456 + q / 2, -52, 424 + q / 2, -20, 392 + q / 2, y + m.h * .8).zu()), "r", "r"
+    return plus(_o(m), K(286 - q / 2, y).c(344 - q / 2, -26, 392, -82, 442, -118).c(492, -154, 548, -166, 616, -156).l(616, -156 + m.t * 1.2).c(566, -146, 528 + q / 2, -120, 486 + q / 2, -80).c(456 + q / 2, -52, 424 + q / 2, -20, 392 + q / 2, y + m.h * .8).zu()), "r", "r"
 def g_C(m): return cform(m, 0, 530, U, O_, 488, 500, 78, 70), "r", "o"
 def g_G(m):
     s, h, t, V = m.s, m.h, m.t, m.V; R = 520; cx = 286; cy = CAP / 2; yk = CAP * .43; xt = 488; e = 78; ro = xt - cx
@@ -166,7 +168,7 @@ def g_D(m): return plus(_baeuche(m, (524, 0, CAP)), stamm(m, 0, fuss="l", kopf="
 def g_B(m): y = CAP * .53; h = m.h / 2; return plus(_baeuche(m, (384, y - h, CAP), (436, 0, y + h)), stamm(m, 0, fuss="l", kopf="l")), "s", "r"
 def g_P(m): return plus(_baeuche(m, (420, CAP * .435, CAP)), stamm(m, 0, kopf="l")), "s", "p"
 def g_R(m):
-    y = CAP * .435; xo = 196; xu = 404; d, b = schraeg(xo, y + m.h * .5, xu, 0, m.d); n = (xo - xu) / (y + m.h * .5)
+    y = CAP * .435; xo = 196; xu = 404; n = (xo - xu) / (y + m.h * .5); d, b = schraeg(xo + n * 40, y + m.h * .5 + 40, xu, 0, m.d); d = minus(d, lage(bauch(m, m.s / 2, 420, y, CAP)[1], 0, -m.h * .45))   # endet mitten im Haarstrich des Bauchs
     return plus(_baeuche(m, (420, y, CAP)), stamm(m, 0, kopf="l"), d, serife(m, xu, xu + b, 0, 1, n, n, L=0)), "s", "d"
 def g_U(m):
     """Links Abstrich, rechts Aufstrich: der rechte Stamm ist fein wie bei N und M."""
@@ -179,26 +181,16 @@ def g_J(m):
     k = K(b, CAP).l(b, y).q(cx, U, False).c(cx - 70, U, L + 34, U + e * .4, L, U + e).l(L, U + e + V, L + t, U + e + V)
     k.c(L + t + 14, U + e * .5 + V * .5, cx - 74, U + h, cx - 2, U + h).q(b - m.s, y, True, STEMPEL).l(b - m.s, CAP)
     return plus(k.zu(), serife(m, b - m.s, b, CAP, -1)), "o", "s"
-def _scharf(m, H, xo, xk, yk, R, st):
-    """ẞ und ß: Stamm mit Schulter, Dach, Diagonale, Bauch."""
-    s, h = m.s, m.h; a = -s / 2; ys = H - 190; g = 150; w0 = (xo - xk) / (H - yk)
-    dach = K(a, 0).l(a, ys).q(g, H, False).l(xo, H, xo - w0 * h, H - h, g + 6, H - h).q(a + s, ys, True, STEMPEL).l(a + s, 0).zu()
-    w = hw(m.n * 1.25, xo - xk, H - yk)
-    dia = eck((xo - w, H), (xo, H), (xk + w, yk), (xk, yk))
-    yb = yk + h; cx = xk + 40; ym = (yb + U) / 2 - 6; L = xk - 62; e = 60; V = m.V * .8; t = m.t
-    k = K(xk + w * .4, yb).l(cx, yb).q(R, ym, True).q(cx + 14, U, False).c(cx - 30, U, L + 26, U + e * .4, L, U + e).l(L, U + e + V, L + t, U + e + V)
-    k.c(L + t + 8, U + e * .5 + V * .5, cx - 40, U + h, cx + 14, U + h).q(R - s, ym, True, STEMPEL).q(cx, yb - h, False, STEMPEL).l(xk, yb - h)
-    return plus(dach, dia, k.zu(), serife(m, a, a + s, 0, 1, R=0 if st else m.l, L=m.l if not st else m.L, B=m.b))
-def g_ESZ(m, form=0):
-    s, h, t, V = m.s, m.h, m.t, m.V * .92; a = -s / 2; ys = CAP - 206; R1 = 408; R2 = 470; ym = CAP * .545; xk = 262
-    y1 = (O_ + ym) / 2 + 6; g = 186
-    # Stamm mit Schulter, oberer Bauch, Einzug: ein einziger Zug
-    o = K(a, 0).l(a, ys).q(g, O_, False).q(R1, y1, True).c(R1, y1 - 64, R1 - 60, ym + 8, xk + 34, ym - h / 2).l(xk - 34, ym - h / 2, xk - 34, ym + h / 2, xk - 6, ym + h / 2)
-    o.q(R1 - s, y1, True, .72).q(g + 6, O_ - h, False, .70).q(a + s, ys, True, STEMPEL).l(a + s, 0)
-    c2 = 306; L2 = 164; e = 74; y2 = (U + ym) / 2 + 2
-    u = K(L2, U + e).c(L2 + 34, U + e * .38, c2 - 58, U, c2, U).q(R2, y2, True).c(R2, y2 + 84, R2 - 70, ym - 4, xk + 34, ym + h / 2).l(xk - 34, ym + h / 2, xk - 34, ym - h / 2, xk + 6, ym - h / 2)
-    u.q(R2 - s, y2, True, .72).q(c2 - 2, U + h, False, STEMPEL).c(c2 - 66, U + h, L2 + t + 14, U + e * .5 + V * .55, L2 + t, U + e + V).l(L2, U + e + V)
-    return plus(o.zu(), u.zu(), serife(m, a, a + s, 0, 1)), "s", "r"
+def _scharf(m, H, ys, g, R1, R2, ym, xk, c2, L2, e, V, L, B):
+    """ẞ und ß: Stamm mit Schulter, oberer Bauch und Einzug in einem Zug, darunter der große Bauch."""
+    s, h, t = m.s, m.h, m.t; a = -s / 2; y1 = (H + ym) / 2 + 6; w = 34
+    o = K(a, 0).l(a, ys).q(g, H, False).q(R1, y1, True).c(R1, y1 - (y1 - ym) * .72, R1 - (R1 - xk) * .41, ym + 8, xk + w, ym - h / 2).l(xk - w, ym - h / 2, xk - w, ym + h / 2, xk - 6, ym + h / 2)
+    o.q(R1 - s, y1, True, .72).q(g + 6, H - h, False, .70).q(a + s, ys, True, STEMPEL).l(a + s, 0)
+    y2 = (U + ym) / 2 + 2; ru = c2 - L2
+    u = K(L2, U + e).c(L2 + ru * .24, U + e * .38, c2 - ru * .41, U, c2, U).q(R2, y2, True).c(R2, y2 + (ym - y2) * .52, R2 - (R2 - xk) * .32, ym - 6, xk + w, ym + h / 2).l(xk - w, ym + h / 2, xk - w, ym - h / 2, xk + 6, ym - h / 2)
+    u.q(R2 - s, y2, True, .72).q(c2 - 2, U + h, False, STEMPEL).c(c2 - ru * .46, U + h, L2 + t + 14, U + e * .5 + V * .55, L2 + t, U + e + V).l(L2, U + e + V)
+    return plus(o.zu(), u.zu(), serife(m, a, a + s, 0, 1, L=L, R=L, B=B))
+def g_ESZ(m): return _scharf(m, O_, CAP - 206, 186, 424, 494, CAP * .545, 270, 316, 164, 74, m.V * .92, m.L, m.B), "s", "r"
 
 # ---------------------------------------------------------------- Kleinbuchstaben
 XO = XH + OV
@@ -211,11 +203,13 @@ def _schulter(m, xl, xr, y1=XH):
 def _n(m, b): r = m.s / 2; return plus(_schulter(m, r, b + r), klein(m, b, 0, 120, kopf=""))
 def k_n(m): return plus(klein(m, 0), _n(m, 344)), "s", "s"
 def k_h(m): return plus(klein(m, 0, 0, ASC), _n(m, 344)), "s", "s"
-def k_m(m): b = 316; return plus(klein(m, 0), _n(m, b), lage(_n(m, b), b)), "s", "s"
+def k_m(m):
+    b = 316; xl = b + m.s / 2 - 4; y = XH * .78; dx = b * .11 + 4; zw = eck((xl, y), (xl - dx * .85, y - 78 * .85), (xl - dx * .85, y - 110), (xl + 3, y - 110), (xl + 3, y - 20))
+    return plus(klein(m, 0), _n(m, b), lage(_n(m, b), b), zw), "s", "s"
 def k_r(m):
     r = m.s / 2; h, t = m.h, m.t; X = 262; cx = 196; V = m.v
-    k = K(X, XO - 34).c(X - 16, XO - 10, cx + 34, XO, cx, XO).c(cx - 74, XO, r + 34, XO - 46, r - 4, XH * .74).l(r - 4, XH * .50, r, XH * .50).c(r + 2, XH * .74, r + 50, XO - h * 1.5, cx + 4, XO - h * 1.5)
-    k.c(cx + 32, XO - h * 1.5, X - t - 8, XO - 50 - V * .5, X - t, XO - 34 - V).l(X, XO - 34 - V)
+    k = K(X, XO - 34).c(X - 16, XO - 10, cx + 34, XO, cx, XO).c(cx - 74, XO, r + 34, XO - 46, r - 4, XH * .74).l(r - 4, XH * .50, r, XH * .50).c(r + 2, XH * .74, r + 50, XO - h * 1.2, cx + 4, XO - h * 1.2)
+    k.c(cx + 32, XO - h * 1.2, X - t - 8, XO - 50 - V * .5, X - t, XO - 34 - V).l(X, XO - 34 - V)
     return plus(klein(m, 0), k.zu()), "s", "f"
 def _punkt(m, x, y, g=1.0): return scheibe(x, y, max(m.s * .60, 34) * g)
 def k_i(m): return plus(klein(m, 0), _punkt(m, -3, XH + 152)), "s", "s"
@@ -256,14 +250,14 @@ def k_a(m):
     roh = K(I + 4, yo).c(I - 120, yo - 6, Lb, yo - 30, Lb, cy - 8).q(138, -OV, False).c(210, -OV, I - 20, 30, I + 4, 96).zu()
     pz = K(I, yo - h).c(I - 80, yo - h - 6, Lb + s, yo - h - 22, Lb + s, cy - 10).q(150, -OV + h * 1.15, False, .70).c(212, -OV + h * 1.15, I, 60, I, 122).zu()
     return plus(oben.zu(), minus(roh, pz), klein(m, b, 0, 90, fuss="r", kopf="")), "o", "s"
-def k_s(m): return sform(m, 6, 290, 0, 316, -OV, XO, XH * .735, XH * .262, 60, 64, m.v, s=m.s * .94), "r", "r"
+def k_s(m): return sform(m, 6, 290, 0, 316, -OV, XO, XH * .735, XH * .262, 60, 64, m.v, s=m.s * .92, dicke=.88, iq=S_IQ, if_=S_IF), "r", "r"
 def k_f(m):
     a, b = -m.s / 2, m.s / 2; T = ASC + OV; X = 212; cx = 140; e = 40; h, t, V = m.h, m.t, m.v; y = ASC - 160
     k = K(a, 0).l(a, y).q(cx, T, False).c(cx + 26, T, X - 14, T - e * .4, X, T - e).l(X, T - e - V, X - t, T - e - V).c(X - t - 8, T - e - V * .5, cx + 34, T - h, cx + 6, T - h).q(b, y - 10, True, STEMPEL).l(b, 0)
     return plus(k.zu(), serife(m, a, b, 0, 1, L=m.l, R=m.l, B=m.b), kasten(-98, XH - h, 142, XH)), "s", "f"
 def k_t(m):
-    a, b = -m.s / 2, m.s / 2; h = m.h; cx = 118; X = 196; T = XH + 126
-    k = K(a, XH - h).l(a, 128).q(cx, -OV, False).c(cx + 30, -OV, X - 20, 8, X, 44).l(X - h * .5, 44 + h * .5).c(X - 40, 24, cx + 34, -OV + h * 1.2, cx + 14, -OV + h * 1.2).q(b, 134, True, STEMPEL)
+    a, b = -m.s / 2, m.s / 2; h = m.h; cx = 118; X = 204; T = XH + 126
+    k = K(a, XH - h).l(a, 128).q(cx, -OV, False).c(cx + 36, -OV, X - 14, 16, X, 58).l(X - h * .62, 58 + h * .42).c(X - h * .62 - 16, 30, cx + 36, -OV + h * 1.15, cx + 6, -OV + h * 1.15).q(b, 134, True, STEMPEL)
     k.l(b, XH - h, 158, XH - h, 158, XH, b, XH, b, T, b - m.t, T).c(b - 26, XH + 62, a - 30, XH + 6, a - 62, XH - m.t).l(a - 62, XH - h)
     return k.zu(), "f", "o"
 def k_j(m):
@@ -283,12 +277,12 @@ def k_y(m):
     return plus(p, eck((x1 - br, D), (x1, D), (x1 + nr * (60 - D), 60), (x1 - br + nr * (60 - D), 60)), serife(m, x1 - br, x1, D, 1, nr, nr, L=m.l * 1.2, R=m.l, B=m.b)), "d", "d"
 def k_z(m):
     w = 356; b = hw(m.d, w - 60, XH); return plus(eck((0, 0), (b, 0), (w, XH), (w - b, XH)), arm(m, w - b * .6, 4, XH, -1, m.v * 1.1), arm(m, b * .6, w + 12, 0, 1, m.v * 1.15)), "o", "a"
-def k_sz(m): return _scharf(m, ASC + OV, 318, 176, XH * .68, 392, False), "s", "r"
+def k_sz(m): return _scharf(m, ASC + OV, ASC - 190, 150, 322, 382, XH * .87, 206, 246, 130, 62, m.v, m.l, m.b), "s", "r"
 
 # ---------------------------------------------------------------- Ziffern
 def z_0(m): B = 456; return minus(oval(0, U, B, O_), punze(m.s, U + m.h, B - m.s, O_ - m.h)), "r", "r"
 def z_1(m):
-    a = -m.s / 2; return plus(stamm(m, 0, kopf="", L=78), K(a + 4, CAP).c(a - 40, CAP - 62, a - 84, CAP - 88, a - 138, CAP - 98).l(a - 138, CAP - 98 - m.h).c(a - 84, CAP - 98 - m.h * .8, a - 34, CAP - 100 - m.h * .6, a + 4, CAP - 74 - m.h).zu()), "o", "s"
+    a = -m.s / 2; return plus(stamm(m, 0, kopf="", L=62), K(a, CAP).c(a - 40, CAP - 60, a - 84, CAP - 88, a - 138, CAP - 98).l(a - 138, CAP - 98 - m.h).c(a - 84, CAP - 98 - m.h * .8, a - 34, CAP - 94 - m.h * .5, a + 4, CAP - 58 - m.h).zu()), "o", "s"
 def z_2(m):
     s, h, t, V = m.s, m.h, m.t, m.V; L = 14; R = 398; cx = 196; e = 92; y = CAP * .735
     k = K(L, O_ - e).c(L + 40, O_ - e * .38, cx - 76, O_, cx, O_).q(R, y, True).c(R, CAP * .52, 250, CAP * .36, h * 2.1 + 40, h - 1).l(h * 1.6, 0, 0, 0, 0, h * .5)
@@ -297,22 +291,22 @@ def z_2(m):
 def z_3(m):
     s, h, t, V = m.s, m.h, m.t, m.V; ym = CAP * .535; L = 22; cx = 190; R1 = 372; R2 = 404; e = 88
     y1 = (O_ + ym) / 2 + 4; y2 = (U + ym) / 2 + 2; w = 132
-    o = K(L, O_ - e).c(L + 38, O_ - e * .38, cx - 72, O_, cx, O_).q(R1, y1, True).c(R1, y1 - 60, R1 - 66, ym + 6, cx + 40, ym - h / 2).l(w, ym - h / 2, w, ym + h / 2, cx - 10, ym + h / 2).q(R1 - s, y1 - 2, True, .72).q(cx - 4, O_ - h, False, STEMPEL)
+    o = K(L, O_ - e).c(L + 38, O_ - e * .38, cx - 72, O_, cx, O_).q(R1, y1, True).c(R1, y1 - 78, R1 - 52, ym + 14, cx + 40, ym - h / 2).l(w, ym - h / 2, w, ym + h / 2, cx - 10, ym + h / 2).q(R1 - s, y1 - 2, True, .72).q(cx - 4, O_ - h, False, STEMPEL)
     o.c(cx - 80, O_ - h, L + t + 16, O_ - e * .5 - V * .55, L + t, O_ - e - V).l(L, O_ - e - V)
     L2 = 0; c2 = 194
-    u = K(L2, U + e).c(L2 + 40, U + e * .38, c2 - 76, U, c2, U).q(R2, y2, True).c(R2, y2 + 84, R2 - 74, ym - 4, cx + 40, ym + h / 2).l(w, ym + h / 2, w, ym - h / 2, cx - 10, ym - h / 2).q(R2 - s, y2, True, .72).q(c2 - 4, U + h, False, STEMPEL)
+    u = K(L2, U + e).c(L2 + 40, U + e * .38, c2 - 76, U, c2, U).q(R2, y2, True).c(R2, y2 + 106, R2 - 60, ym - 12, cx + 40, ym + h / 2).l(w, ym + h / 2, w, ym - h / 2, cx - 10, ym - h / 2).q(R2 - s, y2, True, .72).q(c2 - 4, U + h, False, STEMPEL)
     u.c(c2 - 84, U + h, L2 + t + 18, U + e * .5 + V * .55, L2 + t, U + e + V).l(L2, U + e + V)
     return plus(o.zu(), u.zu()), "o", "r"
 def z_4(m):
     s, h = m.s, m.h; X = 330; a = X - s / 2; b = X + s / 2; y = CAP * .27; r = m.r
-    n = hw(m.n, a, CAP - y); roh = eck((0, y), (0, y + 4), (a, CAP), (b, CAP), (b, y))
-    ke = (CAP - y - 4) / a; f = lambda x: y + 4 + ke * x
+    n = hw(m.n, a, CAP - y); roh = eck((0, y), (0, y + h), (a, CAP), (b, CAP), (b, y))
+    ke = (CAP - y - h) / a; f = lambda x: y + h + ke * x
     dx = m.n * math.hypot(1, ke) / ke; yo = f(a - dx)
-    pz = eck(((h - 4) / ke + dx, y + h, r), (a, y + h, r), (a, yo, r * 1.4))
+    pz = eck((dx, y + h, r), (a, y + h, r), (a, yo, r * 1.4))
     return plus(minus(roh, pz), stamm(m, X, 0, CAP, kopf=""), kasten(0, y, X + 128, y + h)), "o", "o"
 def z_5(m):
     s, h, t, V = m.s, m.h, m.t, m.V; R = 398; cx = 190; e = 88; L = 0; yo = CAP * .615; y = (U + yo) / 2; xl = 48; n = m.n
-    k = K(L, U + e).c(L + 40, U + e * .38, cx - 76, U, cx, U).q(R, y, True).q(cx + 14, yo, False).c(cx - 40, yo, xl + n + 26, yo - 14, xl + n, yo - 38).l(xl + n, CAP, xl, CAP, xl, yo - 82, xl + t, yo - 82)
+    k = K(L, U + e).c(L + 40, U + e * .38, cx - 76, U, cx, U).q(R, y, True).q(cx + 14, yo, False).c(cx - 40, yo, xl + n + 26, yo - 14, xl + n, yo - 38).l(xl + n, CAP, xl, CAP, xl, yo - 78)
     k.c(xl + 42, yo - h - 14, cx - 40, yo - h, cx + 8, yo - h).q(R - s, y, True, STEMPEL).q(cx - 4, U + h, False, STEMPEL).c(cx - 84, U + h, L + t + 18, U + e * .5 + V * .55, L + t, U + e + V).l(L, U + e + V)
     return plus(k.zu(), arm(m, xl, 366, CAP, -1, m.V * .95)), "o", "r"
 def z_6(m):
@@ -322,7 +316,7 @@ def z_6(m):
     return plus(schale, k.zu()), "r", "r"
 def z_9(m): p, a, b = z_6(m); return drehen(p, 209, CAP / 2), "r", "r"
 def z_7(m):
-    w = 396; xu = 96; b = hw(m.d, w - xu, CAP); return plus(eck((xu, 0), (xu + b, 0), (w, CAP), (w - b * .96, CAP)), arm(m, w - b * .5, 0, CAP, -1)), "o", "o"
+    w = 396; xu = 100; b = hw(m.d * .9, w - xu, CAP); return plus(eck((xu, 0), (xu + b, 0), (w, CAP), (w - b * .96, CAP)), arm(m, w - b * .5, 0, CAP, -1)), "o", "o"
 def z_8(m):
     s, h = m.s, m.h; B = 424; b = 372; x = (B - b) / 2; ym = CAP * .545
     return minus(plus(oval(0, U, B, ym + h / 2), oval(x, ym - h / 2, x + b, O_)), punze(s, U + h, B - s, ym - h / 2), punze(x + s * .95, ym + h / 2, x + b - s * .95, O_ - h)), "r", "r"
@@ -373,19 +367,20 @@ def s_euro(m):
 def s_und(m):
     """&: Abstrich als kräftige Diagonale, Aufstriche als Haarstriche, zwei gestempelte Augen."""
     s, h, n = m.s, m.h, m.n
-    W = [((452, 366), (420, 190), (330, U + h / 2), (196, U + h / 2)), ((196, U + h / 2), (92, U + h / 2), (s / 2, 76), (s / 2, 176)), ((s / 2, 176), (s / 2, 290), (150, 350), (232, 408)),
+    W = [((450, 358), (420, 190), (330, U + h / 2), (196, U + h / 2)), ((196, U + h / 2), (92, U + h / 2), (s / 2, 76), (s / 2, 176)), ((s / 2, 176), (s / 2, 290), (150, 350), (232, 408)),
          ((232, 408), (316, 466), (352, 508), (352, 574)), ((352, 574), (352, 650), (314, O_ - h / 2), (252, O_ - h / 2)), ((252, O_ - h / 2), (190, O_ - h / 2), (146, 652), (146, 578)), ((146, 578), (146, 500), (190, 440), (246, 366)), ((246, 366), (330, 254), (408, 150), (562, -49))]
     p = zug(W, [h * 1.1, h, s, h * 1.15, s * .72, h, s * .80, s, s])
     p = minus(p, kasten(400, -200, 900, 0))
     x = 524; b = hw(s, 116, 150)
-    return plus(p, serife(m, x - b / 2, x + b / 2, 0, 1, -.77, -.77, L=0, R=m.L), serife(m, 452 - h * .55, 452 + h * .55, 366, -1, .1, .1, L=66, R=66, B=40)), "r", "d"
+    return plus(p, serife(m, x - b / 2, x + b / 2, 0, 1, -.77, -.77, L=0, R=m.L), serife(m, 452.8 - h * .56, 451.6 + h * .5, 366, -1, .225, .225, L=62, R=62, B=40)), "r", "d"
 def s_par(m):
     """§: zwei S-Bögen um ein Auge."""
     s = m.s * .86; h, t = m.h, m.t; L = 0; R = 330; V = m.V * .72; cx = 165; T = O_; D = -92; cy = (T + D) / 2
     a, b, w = 30, 300, s
-    W = [((288, T - 118), (278, T - 40), (226, T - h / 2), (172, T - h / 2)), ((172, T - h / 2), (96, T - h / 2), (a + 18, T - 62), (a + 18, T - 132)), ((a + 18, T - 132), (a + 18, T - 270), (b + 10, T - 270), (b + 10, cy - 28)),
+    W = [((172, T - h / 2), (96, T - h / 2), (a + 18, T - 62), (a + 18, T - 132)), ((a + 18, T - 132), (a + 18, T - 270), (b + 10, T - 270), (b + 10, cy - 28)),
          ((b + 10, cy - 28), (b + 10, cy - 78), (284, cy - 112), (204, cy - 146))]
-    p = zug(W, [h * .9, h, s, s, h]); return plus(p, drehen(p, cx, cy)), "o", "o"
+    p = zug(W, [h, s, s, h]); X = 292; e = 60; ro = X - 172; v = V * 1.05
+    p = plus(p, K(X, T - e).c(X - ro * .22, T - e * .38, 172 + ro * .42, T, 172, T).l(170, T, 170, T - h, 172, T - h).c(172 + ro * .56, T - h, X - t - ro * .10, T - e * .5 - v * .55, X - t, T - e - v).l(X, T - e - v).zu()); return plus(p, drehen(p, cx, cy)), "o", "o"
 
 GROSS = {c: globals()["g_" + c] for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"}; GROSS["ẞ"] = g_ESZ
 KLEIN = {c: globals()["k_" + c] for c in "abcdefghijklmnopqrstuvwxyz"}; KLEIN["ß"] = k_sz
