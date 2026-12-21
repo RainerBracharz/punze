@@ -4,7 +4,21 @@ My first attempt at turning a type idea into an actual font. I am a consultant, 
 
 ![Punze specimen](specimen/specimen-a.png)
 
-## Version 2 (work in progress, branch `version-2`)
+## Version 3 (work in progress, branch `version-3`)
+
+Version 2 had the right idea but rough outlines: the simulated tools left faceted curves and small steps, and a broken counter in the U of the Text cut. Version 3 keeps the idea and redraws every letter with clean curves.
+
+- **One contrast rule.** Pointed pen, vertical axis: downstrokes are thick, upstrokes and horizontals are thin, in every letter.
+- **Blank and counterpunch.** Round letters are still a solid blank minus a counter that is squarer than the outside. That is the character of Punze, best seen in O and Q. The outside is now drawn directly as a smooth curve; the simulated file of Version 2 is gone.
+- **Cuts.** Stem and hairline: 1000: 70/26, 750: 56/23, 585: 43/20, Text: 90/38 for sizes below about 44 px and small screens.
+- **Characters.** A to Z, a to z, Ä Ö Ü ß ẞ, common accents, figures, punctuation, & § % € and basic maths signs.
+- **Spacing.** Side bearings and kerning are measured from the white space between letters. Font Bakery (check-universal) reports no failures.
+
+Source: `source/v3` (`python source/v3/punze3.py`). Fonts: `fonts/v3`.
+
+![Version 2 and 3](specimen/v3/punze-3-vorher-nachher.png)
+
+## Version 2 (branch `version-2`)
 
 Ralf Herrmann pointed out that Punze lacks an understanding of stroke modulation: every stroke was thinned on its own (thick, thin, thick), instead of thick and thin coming from one evenly guided tool. He was right, and Version 2 is rebuilt around that.
 
