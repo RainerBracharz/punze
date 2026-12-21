@@ -23,9 +23,14 @@ STUFE = {   # Stamm, Haarstrich, Luft (Zuschlag je Seite), kleinster Abstand zwe
 # Seitenformen: Serife, rund, diagonal, Arm, offen, Fahne (F f r), P, G, Punkt, Klammer innen, j
 SB = dict(s=40, r=40, d=12, a=30, o=30, f=16, p=34, g=34, k=14, j=20)
 SATZ_SB = 40
+STAMM_G = 11   # gerade Versalstämme stehen zusätzlich offener (HH, IE, EN)
 VERSAL = 7   # Versalien und Ziffern stehen meist in Versalzeilen: etwas mehr Luft je Seite
 # Rainers Auge geht vor: Zuschlag auf den gemessenen Wert (Einheiten je 1000)
 AUGE = {("L", "A"): 10, ("A", "A"): 6}
+# Offene Paare in Versalzeilen: Schräge neben Schräge oder Arm rückt näher als der gemessene Mittelwert
+OFFEN = {"AT TA": -20, "AV VA AW WA": -26, "AY YA": -20, "LT LV LW LY": -16, "RT RV RW RY": -6}
+for _p, _k in OFFEN.items(): AUGE.update({(x[0], x[1]): _k for x in _p.split()})
+GERADE = "BDEFHIKLMNPRU"   # links ein gerader Stamm mit Serife
 
 def name(c): return agl.UV2AGL.get(ord(c), f"uni{ord(c):04X}")
 def punkte(p):
@@ -82,6 +87,7 @@ def kernen(prof, breite, st):
             if "s" in (ga, gb) and (a in "-–—·+=×/&§%€" or b in "-–—·+=×/&§%€"): k *= .7
             k = max(min(k, 12 if "s" in (ga, gb) else 22), -150)
             enge = st["min"] + (VERSAL if q == "g" else 0)
+            if a in "EZC" and b in GERADE: enge += 54     # Arm vor Stamm: gleicher Takt wie Stamm vor Stamm
             if mn + k < enge: k = min(max(k, enge - mn), 60)
             k += AUGE.get((a, b), 0)
             if abs(k) >= 5: out[(a, b)] = k
@@ -98,7 +104,7 @@ def bauen(stufe, ordner):
         p, l, r = Z.zeichnen(c, m); basis = Z.AKZENT.get(c, (c, 0))[0]
         x0, _, x1, _ = (Z.zeichnen("O" if c == "Q" else basis, m)[0] if (c in Z.AKZENT or c == "Q") and basis != "i" else p).bounds
         if c in "íìî": x0, x1 = -m.s / 2 - m.l, m.s / 2 + m.l
-        sb = lambda f: (SATZ_SB if c in Z.SATZ and f == "p" else SB[f]) * (.92 if basis in Z.KLEIN else 1) + (VERSAL if basis in Z.GROSS or basis in Z.ZIFFERN else 0) + st["luft"]
+        sb = lambda f: (SATZ_SB if c in Z.SATZ and f == "p" else SB[f]) * (.92 if basis in Z.KLEIN else 1) + (VERSAL if basis in Z.GROSS or basis in Z.ZIFFERN else 0) + (STAMM_G if f == "s" and basis in Z.GROSS else 0) + st["luft"]
         a, b = sb(l), sb(r); w = x1 - x0 + a + b; gn = name(c); namen.append(gn); cmap[ord(c)] = gn
         tp = TTGlyphPen(None); p.draw(Cu2QuPen(TransformPen(tp, (F, 0, 0, F, (a - x0) * F, 0)), .6, reverse_direction=True)); glyf[gn] = tp.glyph()
         mtx[gn] = (round(w * F), 0); prof[c] = profil(p, a - x0); br[c] = w

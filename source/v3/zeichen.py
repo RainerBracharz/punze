@@ -103,9 +103,10 @@ def g_F(m):
 def g_L(m): return plus(stamm(m, 0, fuss="l"), arm(m, 0, m.s / 2 + 296, 0, 1, m.V * 1.12)), "s", "a"
 def g_T(m): a = 262; return plus(stamm(m, 0, kopf=""), arm(m, 0, a, CAP, -1), arm(m, 0, -a, CAP, -1)), "a", "a"
 def g_N(m):
-    b = 470; n = m.n; l, r = -n / 2, b + n / 2; w = hw(m.d, r - l, CAP + OV)
-    roh = kasten(l, U, r, CAP); ne = (r - w - l) / (CAP + OV)
-    p = minus(roh, eck((l + n, -99), (r - w + 87 * ne, -99), (l + n, CAP - (l + n - l) / ne, m.r)), eck((r - n, CAP + 99), (l + w - 99 * ne, CAP + 99), (r - n, U + n / ne, m.r)))
+    b = 474; n = m.n; l, r = -n / 2, b + n / 2; f = 10; w = hw(m.d, r - l, CAP + OV)
+    ne = (r - f - l) / (CAP + OV)   # der Abstrich läuft unten rechts in eine Spitze wie bei V, W und M
+    roh = kasten(l, U, r, CAP)
+    p = minus(roh, eck((l + n, -99), (r - f + 87 * ne, -99), (l + n, CAP - n / ne, m.r)), eck((r - n, CAP + 99), (l + w - 99 * ne, CAP + 99), (r - n, CAP - (r - n - l - w) / ne, m.r)))
     p = plus(schnitt(p, kasten(-900, 0, b * .4, CAP)), schnitt(p, kasten(b * .4 - 1, U, 900, CAP)))
     return plus(p, serife(m, l, l + n, 0, 1), serife(m, l, l + n, CAP, -1, R=0), serife(m, r - n, r, CAP, -1)), "s", "s"
 def g_M(m):
@@ -147,7 +148,9 @@ def g_Z(m):
 def _o(m, B=572): return minus(oval(0, U, B, O_), punze(m.s, U + m.h, B - m.s, O_ - m.h))
 def g_O(m): return _o(m), "r", "r"
 def g_Q(m):
-    s = m.s; return plus(_o(m), K(296, U + m.h * .7).c(350, -34, 402, -74, 452, -112).l(452 + s * 1.28, -112).c(480, -76, 430, -34, 372, U + m.h * 1.3).zu()), "r", "r"
+    """Schweif als ein Abstrich außen am Rohling, die Punze bleibt frei. Er läuft flach in eine Spitze aus."""
+    s = m.s; y = U + m.h * .5; q = (s - 70) * .8
+    return plus(_o(m), K(286 - q / 2, y).c(344 - q / 2, -26, 388 - q / 2, -78, 442, -118).c(492, -154, 548, -166, 616, -156).l(616, -156 + m.t * 1.2).c(566, -146, 528 + q / 2, -120, 486 + q / 2, -80).c(456 + q / 2, -52, 424 + q / 2, -20, 392 + q / 2, y + m.h * .8).zu()), "r", "r"
 def g_C(m): return cform(m, 0, 530, U, O_, 488, 500, 78, 70), "r", "o"
 def g_G(m):
     s, h, t, V = m.s, m.h, m.t, m.V; R = 520; cx = 286; cy = CAP / 2; yk = CAP * .43; xt = 488; e = 78; ro = xt - cx
@@ -166,10 +169,11 @@ def g_R(m):
     y = CAP * .435; xo = 196; xu = 404; d, b = schraeg(xo, y + m.h * .5, xu, 0, m.d); n = (xo - xu) / (y + m.h * .5)
     return plus(_baeuche(m, (420, y, CAP)), stamm(m, 0, kopf="l"), d, serife(m, xu, xu + b, 0, 1, n, n, L=0)), "s", "d"
 def g_U(m):
-    a, b = -m.s / 2, 440 + m.s / 2; y = 260; cx = (a + b) / 2
+    """Links Abstrich, rechts Aufstrich: der rechte Stamm ist fein wie bei N und M."""
+    n = m.n; a, b = -m.s / 2, 440 + n / 2; y = 252; cx = (a + b) / 2 + 6
     roh = K(a, CAP).l(a, y).q(cx, U, False).q(b, y, True).l(b, CAP).zu()
-    pz = K(a + m.s, CAP + 9).l(a + m.s, y).q(cx, U + m.h, False, STEMPEL).q(b - m.s, y, True, STEMPEL).l(b - m.s, CAP + 9).zu()
-    return plus(minus(roh, pz), serife(m, a, a + m.s, CAP, -1), serife(m, b - m.s, b, CAP, -1)), "s", "s"
+    pz = K(a + m.s, CAP + 9).l(a + m.s, y).q(cx + 10, U + m.h, False, STEMPEL).q(b - n, y, True, .70).l(b - n, CAP + 9).zu()
+    return plus(minus(roh, pz), serife(m, a, a + m.s, CAP, -1), serife(m, b - n, b, CAP, -1)), "s", "s"
 def g_J(m):
     b = m.s / 2; y = 240; L = -262; cx = -96; h, t, V = m.h, m.t, m.V; e = 86
     k = K(b, CAP).l(b, y).q(cx, U, False).c(cx - 70, U, L + 34, U + e * .4, L, U + e).l(L, U + e + V, L + t, U + e + V)
@@ -185,7 +189,16 @@ def _scharf(m, H, xo, xk, yk, R, st):
     k = K(xk + w * .4, yb).l(cx, yb).q(R, ym, True).q(cx + 14, U, False).c(cx - 30, U, L + 26, U + e * .4, L, U + e).l(L, U + e + V, L + t, U + e + V)
     k.c(L + t + 8, U + e * .5 + V * .5, cx - 40, U + h, cx + 14, U + h).q(R - s, ym, True, STEMPEL).q(cx, yb - h, False, STEMPEL).l(xk, yb - h)
     return plus(dach, dia, k.zu(), serife(m, a, a + s, 0, 1, R=0 if st else m.l, L=m.l if not st else m.L, B=m.b))
-def g_ESZ(m): return _scharf(m, CAP, 424, 236, CAP * .53, 474, True), "s", "r"
+def g_ESZ(m, form=0):
+    s, h, t, V = m.s, m.h, m.t, m.V * .92; a = -s / 2; ys = CAP - 206; R1 = 408; R2 = 470; ym = CAP * .545; xk = 262
+    y1 = (O_ + ym) / 2 + 6; g = 186
+    # Stamm mit Schulter, oberer Bauch, Einzug: ein einziger Zug
+    o = K(a, 0).l(a, ys).q(g, O_, False).q(R1, y1, True).c(R1, y1 - 64, R1 - 60, ym + 8, xk + 34, ym - h / 2).l(xk - 34, ym - h / 2, xk - 34, ym + h / 2, xk - 6, ym + h / 2)
+    o.q(R1 - s, y1, True, .72).q(g + 6, O_ - h, False, .70).q(a + s, ys, True, STEMPEL).l(a + s, 0)
+    c2 = 306; L2 = 164; e = 74; y2 = (U + ym) / 2 + 2
+    u = K(L2, U + e).c(L2 + 34, U + e * .38, c2 - 58, U, c2, U).q(R2, y2, True).c(R2, y2 + 84, R2 - 70, ym - 4, xk + 34, ym + h / 2).l(xk - 34, ym + h / 2, xk - 34, ym - h / 2, xk + 6, ym - h / 2)
+    u.q(R2 - s, y2, True, .72).q(c2 - 2, U + h, False, STEMPEL).c(c2 - 66, U + h, L2 + t + 14, U + e * .5 + V * .55, L2 + t, U + e + V).l(L2, U + e + V)
+    return plus(o.zu(), u.zu(), serife(m, a, a + s, 0, 1)), "s", "r"
 
 # ---------------------------------------------------------------- Kleinbuchstaben
 XO = XH + OV
