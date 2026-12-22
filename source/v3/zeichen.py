@@ -63,9 +63,9 @@ def winkel(m, x0, x1, xa, yo, yu, dl, dr, f=5, sl=True, sr=True, L=None, B=None,
 def schraeg(xo, yo, xu, yu, t):
     """Schräger Strich, (xo, yo) und (xu, yu) sind die linken Kanten oben und unten."""
     b = hw(t, xo - xu, yo - yu); return eck((xo, yo), (xo + b, yo), (xu + b, yu), (xu, yu)), b
-def bauch(m, x, xr, yu, yo, s=None, flach=.36):
+def bauch(m, x, xr, yu, yo, s=None, flach=.36, innen=.288):
     """Bauch rechts am Stamm: Rohling und Punze (Innenkante des Stamms bei x)."""
-    s = s or m.s; ym = (yu + yo) / 2; g = x + (xr - x) * flach; gi = x + (xr - s - x) * flach * .8
+    s = s or m.s; ym = (yu + yo) / 2; g = x + (xr - x) * flach; gi = x + (xr - s - x) * innen
     roh = K(x - 10, yu).l(g, yu).q(xr, ym, True).q(g, yo, False).l(x - 10, yo).zu()
     pz = K(x, yu + m.h).l(gi, yu + m.h).q(xr - s, ym, True, STEMPEL).q(gi, yo - m.h, False, STEMPEL).l(x, yo - m.h).zu()
     return roh, pz
@@ -160,11 +160,11 @@ def g_G(m):
     k.q(cx + 4, U + h, False, STEMPEL).q(s, cy, True, STEMPEL).q(cx + 4, O_ - h, False, STEMPEL).c(cx + ro * .56, O_ - h, xt - t - ro * .10, O_ - e * .5 - V * .55, xt - t, O_ - e - V).l(xt, O_ - e - V)
     return plus(k.zu(), serife(m, R - s, R, yk, -1, L=m.L * 1.5, R=m.L * .7, B=m.B * .8)), "r", "g"
 def g_S(m): return sform(m, 8, 380, 0, 418, U, O_, CAP * .735, CAP * .262, 88, 92, m.V), "r", "r"
-def _baeuche(m, *b):
+def _baeuche(m, *b, **kw):
     r = m.s / 2; roh = [kasten(-r, 0, r, CAP)]; pz = []
-    for xr, yu, yo in b: a, c = bauch(m, r, xr, yu, yo); roh.append(a); pz.append(c)
+    for xr, yu, yo in b: a, c = bauch(m, r, xr, yu, yo, **kw); roh.append(a); pz.append(c)
     return minus(plus(*roh), *pz)
-def g_D(m): return plus(_baeuche(m, (524, 0, CAP)), stamm(m, 0, fuss="l", kopf="l")), "s", "r"
+def g_D(m): return plus(_baeuche(m, (524, 0, CAP), innen=.42), stamm(m, 0, fuss="l", kopf="l")), "s", "r"
 def g_B(m): y = CAP * .53; h = m.h / 2; return plus(_baeuche(m, (384, y - h, CAP), (436, 0, y + h)), stamm(m, 0, fuss="l", kopf="l")), "s", "r"
 def g_P(m): return plus(_baeuche(m, (420, CAP * .435, CAP)), stamm(m, 0, kopf="l")), "s", "p"
 def g_R(m):
@@ -339,9 +339,9 @@ def s_komma(m): return komma(m, 0, R_(m) - 6), "p", "p"
 def s_doppel(m): r = R_(m); return plus(scheibe(0, r - 6, r), scheibe(0, XH - r, r)), "p", "p"
 def s_semi(m): r = R_(m); return plus(komma(m, 0, r - 6), scheibe(0, XH - r, r)), "p", "p"
 def s_mitte(m): return scheibe(0, CAP * .40, R_(m)), "p", "p"
-def s_binde(m): y = CAP * .37; b = max(m.h * 1.25, 30); return kasten(0, y - b / 2, 190, y + b / 2), "p", "p"
-def s_halb(m): y = CAP * .37; b = max(m.h * 1.1, 26); return kasten(0, y - b / 2, 440, y + b / 2), "p", "p"
-def s_geviert(m): y = CAP * .37; b = max(m.h * 1.1, 26); return kasten(0, y - b / 2, 760, y + b / 2), "p", "p"
+def s_binde(m): y = CAP * .37; b = max(m.h * 1.17, 28); return kasten(0, y - b / 2, 190, y + b / 2), "p", "p"
+def s_halb(m): y = CAP * .37; b = max(m.h * 1.17, 28); return kasten(0, y - b / 2, 440, y + b / 2), "p", "p"
+def s_geviert(m): y = CAP * .37; b = max(m.h * 1.17, 28); return kasten(0, y - b / 2, 760, y + b / 2), "p", "p"
 def s_ausruf(m):
     r = R_(m); a = m.s * .56; b = m.h * .6; return plus(eck((-a, CAP + OV), (a, CAP + OV), (b, 205), (-b, 205)), scheibe(0, r - 6, r)), "p", "p"
 def s_frage(m):
@@ -406,7 +406,7 @@ def zeichnen(c, m):
     b, akz = AKZENT.get(c, (c, None)); alle = {**GROSS, **KLEIN, **ZIFFERN, **SATZ}
     p, l, r = (punktlos if akz and b == "i" else alle[b])(m)
     if akz:
-        x0, _, x1, _ = p.bounds; kl = b.islower(); y = XH + 74 if kl else CAP + 62
+        x0, _, x1, _ = p.bounds; kl = b.islower(); y = XH + 74 if kl else CAP + (38 if akz == "trema" else 62)   # Punkte tief: Abstand zur Zeile darüber
         x = {"A": 266, "a": (x0 + x1) / 2 - 8, "U": 220, "i": -4, "I": 0, "E": (x0 + x1) / 2 + 8}.get(b, (x0 + x1) / 2)
         if akz == "trema": q = max(m.s * .47, 27); a = [scheibe(x - 88, y + q, q), scheibe(x + 88, y + q, q)]
         else:

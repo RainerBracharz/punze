@@ -91,6 +91,7 @@ def kernen(prof, breite, st):
             if a == "t" and gb == "k" or a == "1" and b in ".,": enge += 10
             if a in "EZC" and b in GERADE: enge += 54     # Arm vor Stamm: gleicher Takt wie Stamm vor Stamm
             if mn + k < enge: k = min(max(k, enge - mn), 150 if b == "j" else 60)
+            if a in Z.ZIFFERN and b in ".," or a in ".," and b in Z.ZIFFERN or a in "gjy" and b in ".,;": k += 18   # Zahlen und Unterlängen: Satzzeichen frei stellen
             k += AUGE.get((a, b), 0)
             if abs(k) >= 5: out[(a, b)] = k
     return out
