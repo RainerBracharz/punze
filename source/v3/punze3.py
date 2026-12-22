@@ -26,7 +26,7 @@ SATZ_SB = 40
 STAMM_G = 14   # gerade Versalstämme stehen zusätzlich offener (HH, IE, EN)
 VERSAL = 7   # Versalien und Ziffern stehen meist in Versalzeilen: etwas mehr Luft je Seite
 # Rainers Auge geht vor: Zuschlag auf den gemessenen Wert (Einheiten je 1000)
-AUGE = {("L", "A"): 10, ("A", "A"): 6}
+AUGE = {("L", "A"): -9, ("A", "A"): 6, ("R", "A"): -7, ("K", "A"): -6}
 # Offene Paare in Versalzeilen: Schräge neben Schräge oder Arm rückt näher als der gemessene Mittelwert
 OFFEN = {"AT TA": -20, "AV VA AW WA": -26, "AY YA": -20, "LT LV LW LY": -16, "RT RV RW RY": -6}
 for _p, _k in OFFEN.items(): AUGE.update({(x[0], x[1]): _k for x in _p.split()})

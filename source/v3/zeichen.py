@@ -169,7 +169,7 @@ def g_B(m): y = CAP * .53; h = m.h / 2; return plus(_baeuche(m, (384, y - h, CAP
 def g_P(m): return plus(_baeuche(m, (420, CAP * .435, CAP)), stamm(m, 0, kopf="l")), "s", "p"
 def g_R(m):
     y = CAP * .435; xo = 196; xu = 404; n = (xo - xu) / (y + m.h * .5); d, b = schraeg(xo + n * 40, y + m.h * .5 + 40, xu, 0, m.d); d = minus(d, lage(bauch(m, m.s / 2, 420, y, CAP)[1], 0, -m.h * .45))   # endet mitten im Haarstrich des Bauchs
-    return plus(_baeuche(m, (420, y, CAP)), stamm(m, 0, kopf="l"), d, serife(m, xu, xu + b, 0, 1, n, n, L=0)), "s", "d"
+    return plus(_baeuche(m, (420, y, CAP)), stamm(m, 0, kopf="l"), d, serife(m, xu, xu + b, 0, 1, n, n, L=0, R=m.L * .8)), "s", "d"
 def g_U(m):
     """Links Abstrich, rechts Aufstrich: der rechte Stamm ist fein wie bei N und M."""
     n = m.n; a, b = -m.s / 2, 440 + n / 2; y = 252; cx = (a + b) / 2 + 6
@@ -190,7 +190,15 @@ def _scharf(m, H, ys, g, R1, R2, ym, xk, c2, L2, e, V, L, B):
     u = K(L2, U + e).c(L2 + ru * .24, U + e * .38, c2 - ru * .41, U, c2, U).q(R2, y2, True).c(R2, y2 + (ym - y2) * .52, R2 - (R2 - xk) * .32, ym - 6, xk + w, ym + h / 2).l(xk - w, ym + h / 2, xk - w, ym - h / 2, xk + 6, ym - h / 2)
     u.q(R2 - s, y2, True, .72).q(c2 - 2, U + h, False, STEMPEL).c(c2 - ru * .46, U + h, L2 + t + 14, U + e * .5 + V * .55, L2 + t, U + e + V).l(L2, U + e + V)
     return plus(o.zu(), u.zu(), serife(m, a, a + s, 0, 1, L=L, R=L, B=B))
-def g_ESZ(m): return _scharf(m, O_, CAP - 206, 186, 424, 494, CAP * .545, 270, 316, 164, 74, m.V * .92, m.L, m.B), "s", "r"
+def g_ESZ(m):
+    """ẞ in der Dresdner Form: runde Schulter links, flaches Dach, scharfe Ecke rechts oben und Aufstrich als Schräge. So liest es sich nicht als B."""
+    s, h, t, V = m.s, m.h, m.t, m.V; a = -s / 2; ys = CAP - 214; g = 208; X = 468; xl = 280; ym = CAP * .59; dw = hw(max(m.n, s * .52), X - xl, CAP - ym); db = dw * 1.25
+    o = K(a, 0).l(a, ys).q(g, CAP, False).l(X, CAP, X - dw * .8, CAP - h, g + 8, CAP - h).q(a + s, ys, True, STEMPEL).l(a + s, 0)
+    d = eck((xl, ym - h), (xl + db, ym - h), (X, CAP), (X - dw, CAP))
+    L2, R2, c2 = 180, 534, 348; e = 72; y2 = (U + ym) / 2 + 2; ru = c2 - L2; w = 56
+    u = K(L2, U + e).c(L2 + ru * .24, U + e * .38, c2 - ru * .41, U, c2, U).q(R2, y2, True).c(R2, y2 + (ym - y2) * .60, R2 - (R2 - xl) * .36, ym, xl + w, ym).l(xl + (X - dw - xl) / (CAP - ym + h) * h, ym, xl, ym - h, xl + w - 8, ym - h)
+    u.q(R2 - s, y2, True, STEMPEL).q(c2 - 2, U + h, False, STEMPEL).c(c2 - ru * .46, U + h, L2 + t + 14, U + e * .5 + V * .55, L2 + t, U + e + V).l(L2, U + e + V)
+    return plus(o.zu(), d, u.zu(), serife(m, a, a + s, 0, 1)), "s", "r"
 
 # ---------------------------------------------------------------- Kleinbuchstaben
 XO = XH + OV
@@ -310,11 +318,12 @@ def z_5(m):
     k.c(xl + 42, yo - h - 14, cx - 40, yo - h, cx + 8, yo - h).q(R - s, y, True, STEMPEL).q(cx - 4, U + h, False, STEMPEL).c(cx - 84, U + h, L + t + 18, U + e * .5 + V * .55, L + t, U + e + V).l(L, U + e + V)
     return plus(k.zu(), arm(m, xl, 366, CAP, -1, m.V * .95)), "o", "r"
 def z_6(m):
-    s, h, t, V = m.s, m.h, m.t, m.V; B = 418; yo = CAP * .60; y = (U + yo) / 2; cx = 238; X = 388; e = 80
+    """Rücken wie die linke Hälfte der 0 (aufrechte Achse), darin der gestempelte Bauch."""
+    s, h, t, V = m.s, m.h, m.t, m.V; B = 424; yo = CAP * .60; y = CAP * .42; yb = (U + yo) / 2; cx = 232; X = 394; e = 84
     schale = minus(oval(0, U, B, yo), punze(s, U + h, B - s, yo - h))
-    k = K(X, O_ - e).c(X - 32, O_ - e * .38, cx + 62, O_, cx, O_).c(cx - 150, O_, 0, 470, 0, y).l(s, y).c(s, 480, cx - 88, O_ - h, cx + 6, O_ - h).c(cx + 74, O_ - h, X - t - 14, O_ - e * .5 - V * .55, X - t, O_ - e - V).l(X, O_ - e - V)
+    k = K(X, O_ - e).c(X - 34, O_ - e * .38, cx + 66, O_, cx, O_).q(0, y, True).l(0, yb, s, yb, s, y).q(cx + 4, O_ - h, False, STEMPEL).c(cx + 78, O_ - h, X - t - 16, O_ - e * .5 - V * .55, X - t, O_ - e - V).l(X, O_ - e - V)
     return plus(schale, k.zu()), "r", "r"
-def z_9(m): p, a, b = z_6(m); return drehen(p, 209, CAP / 2), "r", "r"
+def z_9(m): p, a, b = z_6(m); return drehen(p, 212, CAP / 2), "r", "r"
 def z_7(m):
     w = 396; xu = 100; b = hw(m.d * .9, w - xu, CAP); return plus(eck((xu, 0), (xu + b, 0), (w, CAP), (w - b * .96, CAP)), arm(m, w - b * .5, 0, CAP, -1)), "o", "o"
 def z_8(m):
