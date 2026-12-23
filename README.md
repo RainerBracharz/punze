@@ -15,7 +15,9 @@ The fonts are in [`fonts/v3`](fonts/v3), as TTF and WOFF2.
 | Punze 3 585 | 43 / 20 | very large lines, stays deliberately light |
 | Punze 3 Text | 90 / 38 | headlines below about 44 px and small screens |
 
-123 characters plus spaces: A to Z, a to z, Ä Ö Ü ß ẞ, common accents, figures, punctuation, & § % € and basic maths signs.
+339 characters plus spaces: A to Z, a to z, Ä Ö Ü ß ẞ, accented letters for most European languages in Latin script, figures, punctuation, @ # * & § % ‰, currency and maths signs, arrows and fractions.
+
+![New characters in 3.1](specimen/v3/punze-31-characters.png)
 
 ## The idea
 
@@ -32,6 +34,7 @@ This font was made with AI. I set the brief and made the decisions; Claude (Anth
 - **Version 1** (16 December 2026): capitals only. A typographer on a type forum pointed out that it lacked an understanding of stroke modulation: every stroke was thinned on its own, instead of thick and thin coming from one evenly guided tool.
 - **Version 2** (19 and 20 December): rebuilt with one simulated pen, punch and file, lowercase added. The idea was right, but the simulated tools left faceted curves and small steps.
 - **Version 3** (21 and 22 December): every letter redrawn with few and clean curves. Spacing and kerning are measured from the white space between letters. Font Bakery (check-universal) reports no failures.
+- **Version 3.1** (23 December): 216 more characters, drawn with the same tools. The existing letters and their spacing are unchanged.
 
 ![Version 2 and 3](specimen/v3/punze-3-vorher-nachher.png)
 
@@ -51,7 +54,7 @@ Feedback is welcome as a GitHub issue.
 - `fonts/v2-spitz`, `source/v2`: Version 2. The branch `version-2` keeps it as it was shown in the forum.
 - `fonts/v1`, `source/v1`, `specimen/v1`: Version 1, also as release 0.9.1.
 
-Known limits: no hinting, no Ø/Æ/Œ.
+Known limits: no hinting, no Greek or Cyrillic.
 
 ## License
 
